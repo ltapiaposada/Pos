@@ -51,17 +51,17 @@ class RegistrationTest extends TestCase
         Role::firstOrCreate(['name' => 'customer']);
 
         $type = CompanyType::query()->firstOrCreate(
-            ['slug' => 'restaurant'],
+            ['slug' => 'pos'],
             [
-                'name' => 'Restaurante',
-                'features' => ['ecommerce', 'restaurant'],
+                'name' => 'POS normal',
+                'features' => ['ecommerce', 'sales'],
                 'is_active' => true,
             ]
         );
 
         $company = Company::query()->create([
-            'name' => 'Mi Restaurante',
-            'domain' => 'mirestaurante.test',
+            'name' => 'Mi Comercio',
+            'domain' => 'micomercio.test',
             'company_type_id' => $type->id,
             'status' => Company::STATUS_ACTIVE,
         ]);
@@ -72,7 +72,7 @@ class RegistrationTest extends TestCase
             'code' => 'MAIN',
         ]);
 
-        $response = $this->post('http://mirestaurante.test/register', [
+        $response = $this->post('http://micomercio.test/register', [
             'name' => 'Cliente Tienda',
             'email' => 'cliente@tienda.test',
             'password' => 'password',

@@ -18,102 +18,10 @@
 @php($categories = $products->map(fn($product) => $product['payload']['category'] ?? null)->filter()->unique()->values())
 @php($palette = [['tint' => '#f1e7d2', 'tone' => '#a9781f', 'accent' => '#1e4a3d'], ['tint' => '#f1e1da', 'tone' => '#9c4b34', 'accent' => '#3e4f63'], ['tint' => '#e5ece8', 'tone' => '#1e4a3d', 'accent' => '#a9781f'], ['tint' => '#e4e8ed', 'tone' => '#3e4f63', 'accent' => '#9c4b34']])
 @if($categories->isNotEmpty())<section class="discover" id="categorias"><h2>Explora por categoría</h2><div class="discover__row">@foreach($categories as $index => $category)<button class="discover__tile category-filter" data-category="{{ $category }}"><span class="dot" style="background:{{ ['#f1e7d2','#f1e1da','#e5ece8','#e4e8ed'][$index % 4] }}">{{ mb_strtoupper(mb_substr($category,0,1)) }}</span><span>{{ $category }}</span></button>@endforeach</div></section><nav class="categories"><button class="chip active category-filter" data-category="">Todo el catálogo</button>@foreach($categories as $category)<button class="chip category-filter" data-category="{{ $category }}">{{ $category }}</button>@endforeach</nav>@endif
-<section class="catalog"><div class="catalog__head"><h2>Productos destacados</h2><span id="product-count">{{ $availableProductCount }} disponibles</span></div><div class="grid" id="product-grid">@forelse($products as $product)@php($category = $product['payload']['category'] ?? '')@php($tone = $palette[$loop->index % count($palette)])@php($isAppointmentService = ($product['payload']['product_type'] ?? null) === 'service')@php($requiresInventory = !in_array($product['payload']['product_type'] ?? 'simple', ['service', 'digital'], true))@php($unavailable = !$product['is_active'] || ($requiresInventory && (float)($product['stock'] ?? 0) <= 0))<article class="product" data-product data-available="{{ $unavailable ? '0' : '1' }}" data-name="{{ mb_strtolower($product['name']) }}" data-category="{{ $category }}"><div class="media" style="background:{{ $tone['tint'] }}">@if($product['image_url'])<img src="{{ $product['image_url'] }}" alt="{{ $product['name'] }}">@else <span class="initial" style="color:{{ $tone['tone'] }}">{{ mb_substr($product['name'],0,1) }}</span>@endif @if($requiresInventory)<span class="stock">{{ $unavailable ? 'Agotado' : 'Disponible' }}</span>@endif</div><h3>{{ $product['name'] }}</h3>@if($category)<div class="product__category">{{ $category }}</div>@endif @if($isAppointmentService)<span class="badge">Reserva de cita</span>@elseif(collect($product['payload']['variants'] ?? [])->isNotEmpty())<span class="badge">Variantes</span>@endif @if($product['description'])<div class="product__meta">{{ \Illuminate\Support\Str::limit($product['description'], 95) }}</div>@endif<span class="price" style="background:{{ $tone['tint'] }};color:{{ $tone['accent'] }}">{{ $product['currency'] }} {{ number_format((float)$product['price'],2) }}</span><form method="POST" action="{{ route('shop.cart.add') }}" data-cart-form>@csrf<input type="hidden" name="product_id" value="{{ $product['id'] }}">@if(collect($product['payload']['variants'] ?? [])->isNotEmpty())<select name="variant_id" class="select" aria-label="Variante de {{ $product['name'] }}" @disabled($unavailable)>@foreach($product['payload']['variants'] as $variant)<option value="{{ $variant['id'] }}">{{ $variant['name'] }} · {{ $product['currency'] }} {{ number_format((float)$variant['price'],2) }}</option>@endforeach</select>@endif @if($isAppointmentService)<label class="product__meta" for="appointment-{{ $product['id'] }}">Fecha y hora de la cita</label><input id="appointment-{{ $product['id'] }}" class="select" type="datetime-local" name="appointment_at" min="{{ now()->addHour()->format('Y-m-d\\TH:i') }}" required @disabled($unavailable)><input type="hidden" name="quantity" value="1">@else <div class="buy-row"><input type="number" name="quantity" min="1" max="999" value="1" aria-label="Cantidad" @disabled($unavailable)>@endif<button class="add" @disabled($unavailable)>{{ $unavailable ? 'Agotado' : ($isAppointmentService ? 'Reservar cita' : 'Agregar') }}</button>@if(!$isAppointmentService)</div>@endif</form></article>@empty <div class="empty">No hay productos para mostrar.</div>@endforelse</div></section>
+<section class="catalog"><div class="catalog__head"><h2>Productos destacados</h2><span id="product-count">{{ $availableProductCount }} disponibles</span></div><div class="grid" id="product-grid">@forelse($products as $product)@php($category = $product['payload']['category'] ?? '')@php($tone = $palette[$loop->index % count($palette)])@php($requiresInventory = !in_array($product['payload']['product_type'] ?? 'simple', ['service', 'digital'], true))@php($unavailable = !$product['is_active'] || ($requiresInventory && (float)($product['stock'] ?? 0) <= 0))<article class="product" data-product data-available="{{ $unavailable ? '0' : '1' }}" data-name="{{ mb_strtolower($product['name']) }}" data-category="{{ $category }}"><div class="media" style="background:{{ $tone['tint'] }}">@if($product['image_url'])<img src="{{ $product['image_url'] }}" alt="{{ $product['name'] }}">@else <span class="initial" style="color:{{ $tone['tone'] }}">{{ mb_substr($product['name'],0,1) }}</span>@endif @if($requiresInventory)<span class="stock">{{ $unavailable ? 'Agotado' : 'Disponible' }}</span>@endif</div><h3>{{ $product['name'] }}</h3>@if($category)<div class="product__category">{{ $category }}</div>@endif @if(collect($product['payload']['variants'] ?? [])->isNotEmpty())<span class="badge">Variantes</span>@endif @if($product['description'])<div class="product__meta">{{ \Illuminate\Support\Str::limit($product['description'], 95) }}</div>@endif<span class="price" style="background:{{ $tone['tint'] }};color:{{ $tone['accent'] }}">{{ $product['currency'] }} {{ number_format((float)$product['price'],2) }}</span><form method="POST" action="{{ route('shop.cart.add') }}" data-cart-form>@csrf<input type="hidden" name="product_id" value="{{ $product['id'] }}">@if(collect($product['payload']['variants'] ?? [])->isNotEmpty())<select name="variant_id" class="select" aria-label="Variante de {{ $product['name'] }}" @disabled($unavailable)>@foreach($product['payload']['variants'] as $variant)<option value="{{ $variant['id'] }}">{{ $variant['name'] }} · {{ $product['currency'] }} {{ number_format((float)$variant['price'],2) }}</option>@endforeach</select>@endif <div class="buy-row"><input type="number" name="quantity" min="1" max="999" value="1" aria-label="Cantidad" @disabled($unavailable)><button class="add" @disabled($unavailable)>{{ $unavailable ? 'Agotado' : 'Agregar' }}</button></div></form></article>@empty <div class="empty">No hay productos para mostrar.</div>@endforelse</div></section>
 <section class="story"><h2>Una experiencia de compra clara y cercana.</h2><div><div class="story__item"><span class="story__num">01</span><div><h3>Elige con confianza</h3><p>El catálogo refleja los productos que la empresa publica desde su POS.</p></div></div><div class="story__item"><span class="story__num">02</span><div><h3>Envía tu pedido</h3><p>Antes de registrar la venta, el POS vuelve a validar el inventario disponible.</p></div></div><div class="story__item"><span class="story__num">03</span><div><h3>Consulta el estado</h3><p>Desde Mis pedidos puedes ver la evolución de cada compra.</p></div></div></div></section>
 @endsection
 
 @push('scripts')
-<script>
-(() => {
-    const slotsUrl = @json(route('shop.appointment-slots'));
-    const datesUrl = @json(route('shop.appointment-dates'));
-
-    document.querySelectorAll('input[type="datetime-local"][name="appointment_at"]').forEach((dateInput) => {
-        const form = dateInput.closest('form');
-        const productId = form?.querySelector('input[name="product_id"]')?.value;
-        if (!productId) return;
-
-        dateInput.type = 'hidden';
-        dateInput.name = '';
-        dateInput.required = false;
-        dateInput.disabled = true;
-        dateInput.id = `appointment-date-${productId}`;
-
-        const originalLabel = form.querySelector(`label[for="appointment-${productId}"]`);
-        if (originalLabel) {
-            originalLabel.textContent = 'Fecha de la cita';
-            originalLabel.htmlFor = `appointment-date-select-${productId}`;
-        }
-
-        const dates = document.createElement('select');
-        dates.id = `appointment-date-select-${productId}`;
-        dates.className = 'select';
-        dates.required = true;
-        dates.disabled = true;
-        dates.innerHTML = '<option value="">Cargando fechas disponibles…</option>';
-
-        const slotsLabel = document.createElement('label');
-        slotsLabel.className = 'product__meta';
-        slotsLabel.htmlFor = `appointment-slot-${productId}`;
-        slotsLabel.textContent = 'Hora disponible';
-
-        const slots = document.createElement('select');
-        slots.id = `appointment-slot-${productId}`;
-        slots.name = 'appointment_at';
-        slots.className = 'select';
-        slots.required = true;
-        slots.disabled = true;
-        slots.innerHTML = '<option value="">Primero selecciona una fecha</option>';
-
-        dateInput.insertAdjacentElement('afterend', dates);
-        dates.insertAdjacentElement('afterend', slotsLabel);
-        slotsLabel.insertAdjacentElement('afterend', slots);
-
-        dates.addEventListener('change', async () => {
-            slots.disabled = true;
-            slots.innerHTML = '<option value="">Buscando horarios…</option>';
-            if (!dates.value) {
-                slots.innerHTML = '<option value="">Primero selecciona una fecha</option>';
-                return;
-            }
-            try {
-                const url = new URL(slotsUrl, window.location.origin);
-                url.searchParams.set('product_id', productId);
-                url.searchParams.set('date', dates.value);
-                const response = await fetch(url, { headers: { Accept: 'application/json' }, credentials: 'same-origin' });
-                const payload = await response.json();
-                if (!response.ok) throw new Error(payload.message || 'No fue posible consultar los horarios.');
-                const availableSlots = payload.slots || [];
-                slots.innerHTML = '<option value="">Selecciona una hora</option>';
-                availableSlots.forEach((slot) => slots.add(new Option(slot.label, slot.value)));
-                if (!availableSlots.length) slots.innerHTML = '<option value="">No hay horarios disponibles</option>';
-                slots.disabled = !availableSlots.length;
-            } catch (error) {
-                slots.innerHTML = `<option value="">${error.message || 'No fue posible consultar los horarios.'}</option>`;
-            }
-        });
-
-        (async () => {
-            try {
-                const url = new URL(datesUrl, window.location.origin);
-                url.searchParams.set('product_id', productId);
-                const response = await fetch(url, { headers: { Accept: 'application/json' }, credentials: 'same-origin' });
-                const payload = await response.json();
-                if (!response.ok) throw new Error(payload.message || 'No fue posible consultar las fechas.');
-                const availableDates = payload.dates || [];
-                dates.innerHTML = '<option value="">Selecciona una fecha</option>';
-                availableDates.forEach((value) => {
-                    const label = new Intl.DateTimeFormat('es-CO', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date(`${value}T12:00:00`));
-                    dates.add(new Option(label.charAt(0).toUpperCase() + label.slice(1), value));
-                });
-                if (!availableDates.length) dates.innerHTML = '<option value="">No hay fechas disponibles</option>';
-                dates.disabled = !availableDates.length;
-            } catch (error) {
-                dates.innerHTML = `<option value="">${error.message || 'No fue posible consultar las fechas.'}</option>`;
-            }
-        })();
-    });
-})();
-</script>
 <script>(()=>{const search=document.getElementById('product-search'),buttons=document.querySelectorAll('.category-filter'),cards=[...document.querySelectorAll('[data-product]')],count=document.getElementById('product-count');let category='';const apply=()=>{const term=(search?.value||'').toLowerCase();let visible=0;cards.forEach(card=>{const show=(!category||card.dataset.category===category)&&card.dataset.name.includes(term);card.hidden=!show;if(show && card.dataset.available==='1')visible++});count.textContent=`${visible} disponibles`};search?.addEventListener('input',apply);buttons.forEach(button=>button.addEventListener('click',()=>{category=button.dataset.category;document.querySelectorAll('.chip').forEach(chip=>chip.classList.toggle('active',chip.dataset.category===category));apply()}));const toast=document.createElement('div');toast.className='cart-toast';document.body.append(toast);let toastTimer;const showToast=(message,error=false)=>{toast.textContent=message;toast.classList.toggle('error',error);toast.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>toast.classList.remove('show'),2600)};document.querySelectorAll('[data-cart-form]').forEach(form=>form.addEventListener('submit',async event=>{event.preventDefault();const button=form.querySelector('.add'),label=button.textContent;button.disabled=true;button.textContent='Agregando…';try{const response=await fetch(form.action,{method:'POST',headers:{Accept:'application/json','X-Requested-With':'XMLHttpRequest'},body:new FormData(form),credentials:'same-origin'});const payload=await response.json();if(!response.ok)throw new Error(payload.message||'No fue posible agregar el producto.');document.querySelectorAll('.cart-count').forEach(item=>item.textContent=payload.cart_count);button.textContent='Agregado ✓';showToast(payload.message)}catch(error){button.textContent=label;showToast(error.message||'No fue posible agregar el producto.',true)}finally{setTimeout(()=>{button.disabled=false;if(button.textContent==='Agregado ✓')button.textContent=label},700)}}))})();</script>
 @endpush

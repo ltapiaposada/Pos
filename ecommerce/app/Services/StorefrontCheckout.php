@@ -30,7 +30,6 @@ class StorefrontCheckout
             'items' => $items->map(fn (array $item) => [
                 'product_id' => $item['pos_product_id'],
                 'quantity' => $item['quantity'],
-                'appointment_at' => $item['appointment_at'] ?? null,
             ])->values()->all(),
             'payment_method' => $data['payment_method'],
             'payment_reference' => $data['payment_reference'] ?? null,

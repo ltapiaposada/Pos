@@ -51,16 +51,14 @@ class AdministrativeAccessService
             return false;
         }
 
-        // Óptica y restaurante operan sobre el mismo POS; sus planes también
-        // cubren la capacidad técnica requerida por la tienda virtual.
         return AdministrativeSubscription::query()
             ->where('company_id', $company->id)
             ->where('status', 'active')
             ->where('payment_status', 'paid')
             ->whereDate('starts_at', '<=', now()->toDateString())
             ->where(fn ($query) => $query->whereNull('ends_at')->orWhereDate('ends_at', '>=', now()->toDateString()))
-            ->whereHas('service', fn ($query) => $query->whereIn('slug', ['pos', 'optic', 'restaurant'])
-                ->orWhereIn('pos_profile', ['pos', 'optic']))
+            ->whereHas('service', fn ($query) => $query->whereIn('slug', ['pos'])
+                ->orWhereIn('pos_profile', ['pos']))
             ->exists();
     }
 }

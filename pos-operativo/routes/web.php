@@ -5,28 +5,18 @@ use App\Http\Controllers\Accounting\CreditControlController;
 use App\Http\Controllers\Accounting\ExpenseController;
 use App\Http\Controllers\Accounting\ExpensePayableController;
 use App\Http\Controllers\Accounting\JournalEntryController;
-use App\Http\Controllers\AppointmentController;
-use App\Http\Controllers\AppointmentScheduleController;
-use App\Http\Controllers\BarberReportController;
 use App\Http\Controllers\BranchController;
 use App\Http\Controllers\CashRegisterController;
 use App\Http\Controllers\CategoryController;
-use App\Http\Controllers\ClinicalRecordController;
 use App\Http\Controllers\CustomerController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\EcommerceOrderManagementController;
 use App\Http\Controllers\InventoryController;
-use App\Http\Controllers\MedicalOrderController;
-use App\Http\Controllers\OptometryPatientController;
 use App\Http\Controllers\PosController;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\PurchaseController;
 use App\Http\Controllers\ReportController;
-use App\Http\Controllers\RestaurantController;
-use App\Http\Controllers\RestaurantKitchenController;
-use App\Http\Controllers\RestaurantOrderController;
-use App\Http\Controllers\RestaurantTableController;
 use App\Http\Controllers\ReturnController;
 use App\Http\Controllers\RolePermissionController;
 use App\Http\Controllers\SettingController;
@@ -74,37 +64,6 @@ Route::middleware(['auth', 'admin.user', 'active.subscription'])->group(function
         ->middleware('permission:manage_products');
     Route::resource('products', ProductController::class)->middleware('permission:manage_products');
     Route::resource('customers', CustomerController::class)->middleware('permission:manage_customers');
-    Route::get('appointments/booking-code', [\App\Http\Controllers\AppointmentBookingCodeController::class, 'show'])
-        ->name('appointments.booking-code.show')->middleware('permission:manage_appointments');
-    Route::post('appointments/booking-code', [\App\Http\Controllers\AppointmentBookingCodeController::class, 'store'])
-        ->name('appointments.booking-code.store')->middleware('permission:manage_appointments');
-    Route::get('appointments/available-dates', [AppointmentController::class, 'availableDates'])
-        ->name('appointments.available-dates')
-        ->middleware('permission:manage_appointments');
-    Route::get('appointments/available-slots', [AppointmentController::class, 'availableSlots'])
-        ->name('appointments.available-slots')
-        ->middleware('permission:manage_appointments');
-    Route::get('appointments/schedule', [AppointmentScheduleController::class, 'edit'])
-        ->name('appointments.schedule.edit')
-        ->middleware('permission:manage_appointments');
-    Route::put('appointments/schedule', [AppointmentScheduleController::class, 'update'])
-        ->name('appointments.schedule.update')
-        ->middleware('permission:manage_appointments');
-    Route::get('appointments/unavailable-dates', [AppointmentScheduleController::class, 'unavailableDates'])
-        ->name('appointments.unavailable-dates')
-        ->middleware('permission:manage_appointments');
-    Route::put('appointments/unavailable-dates', [AppointmentScheduleController::class, 'updateUnavailableDates'])
-        ->name('appointments.unavailable-dates.update')
-        ->middleware('permission:manage_appointments');
-    Route::post('appointments/{appointment}/cancel', [AppointmentController::class, 'cancel'])
-        ->name('appointments.cancel')
-        ->middleware('permission:manage_appointments');
-    Route::post('appointments/{appointment}/invoice', [AppointmentController::class, 'invoice'])
-        ->name('appointments.invoice')
-        ->middleware(['permission:manage_appointments', 'permission:create_sale']);
-    Route::resource('appointments', AppointmentController::class)
-        ->except(['show', 'destroy'])
-        ->middleware('permission:manage_appointments');
 
     Route::prefix('security')->name('security.')->middleware('permission:manage_users')->group(function () {
         Route::get('users', [UserManagementController::class, 'index'])->name('users.index');
@@ -128,55 +87,6 @@ Route::middleware(['auth', 'admin.user', 'active.subscription'])->group(function
     Route::get('pos/scanner/session/{token}/poll', [PosController::class, 'pollScannerSession'])->name('pos.scanner.poll')->middleware('permission:create_sale|manage_products');
     Route::post('pos/checkout', [PosController::class, 'checkout'])->name('pos.checkout')->middleware(['permission:create_sale', 'pos.company']);
 
-    Route::prefix('restaurant')->name('restaurant.')->middleware(['permission:manage_restaurant', 'restaurant.company'])->group(function () {
-        Route::get('/', [RestaurantController::class, 'index'])->name('index');
-        Route::post('orders', [RestaurantController::class, 'storeOrder'])->name('orders.store');
-        Route::patch('orders/{order}/status', [RestaurantController::class, 'updateOrderStatus'])->name('orders.status');
-        Route::get('orders/{order}', [RestaurantOrderController::class, 'show'])->name('orders.show');
-        Route::get('products', [RestaurantOrderController::class, 'products'])->name('products');
-        Route::put('orders/{order}', [RestaurantOrderController::class, 'update'])->name('orders.update');
-        Route::post('orders/{order}/send-to-kitchen', [RestaurantOrderController::class, 'sendToKitchen'])->name('orders.send-to-kitchen');
-        Route::post('orders/{order}/convert-to-sale', [RestaurantOrderController::class, 'convertToSale'])
-            ->name('orders.convert-to-sale')
-            ->middleware('permission:create_sale');
-        Route::post('orders/{order}/close', [RestaurantOrderController::class, 'close'])->name('orders.close');
-        Route::get('tables', [RestaurantTableController::class, 'index'])->name('tables.index');
-        Route::post('tables', [RestaurantTableController::class, 'store'])->name('tables.store');
-        Route::put('tables/{table}', [RestaurantTableController::class, 'update'])->name('tables.update');
-    });
-
-    Route::prefix('restaurant/kitchen')->name('restaurant.kitchen.')->middleware(['permission:manage_restaurant_kitchen', 'restaurant.company'])->group(function () {
-        Route::get('/', [RestaurantKitchenController::class, 'index'])->name('index');
-        Route::patch('items/{item}/status', [RestaurantKitchenController::class, 'updateItemStatus'])->name('items.status');
-    });
-
-    Route::prefix('optometry')->name('optometry.')->middleware(['optic.company'])->group(function () {
-        Route::get('patients', [OptometryPatientController::class, 'index'])->name('patients.index')->middleware('permission:manage_optometry_patients');
-        Route::get('patients/create', [OptometryPatientController::class, 'create'])->name('patients.create')->middleware('permission:manage_optometry_patients');
-        Route::post('patients', [OptometryPatientController::class, 'store'])->name('patients.store')->middleware('permission:manage_optometry_patients');
-        Route::get('patients/{patient}', [OptometryPatientController::class, 'show'])->name('patients.show')->middleware('permission:manage_optometry_patients');
-        Route::get('patients/{patient}/edit', [OptometryPatientController::class, 'edit'])->name('patients.edit')->middleware('permission:manage_optometry_patients');
-        Route::put('patients/{patient}', [OptometryPatientController::class, 'update'])->name('patients.update')->middleware('permission:manage_optometry_patients');
-
-        Route::get('records', [ClinicalRecordController::class, 'index'])->name('records.index')->middleware('permission:manage_optometry_records');
-        Route::get('records/create', [ClinicalRecordController::class, 'create'])->name('records.create')->middleware('permission:manage_optometry_records');
-        Route::post('records', [ClinicalRecordController::class, 'store'])->name('records.store')->middleware('permission:manage_optometry_records');
-        Route::get('records/{record}', [ClinicalRecordController::class, 'show'])->name('records.show')->middleware('permission:manage_optometry_records');
-        Route::get('records/{record}/edit', [ClinicalRecordController::class, 'edit'])->name('records.edit')->middleware('permission:manage_optometry_records');
-        Route::put('records/{record}', [ClinicalRecordController::class, 'update'])->name('records.update')->middleware('permission:manage_optometry_records');
-        Route::get('records/{record}/print', [ClinicalRecordController::class, 'print'])->name('records.print')->middleware('permission:manage_optometry_records');
-        Route::get('records/{record}/pdf', [ClinicalRecordController::class, 'pdf'])->name('records.pdf')->middleware('permission:manage_optometry_records');
-
-        Route::get('orders', [MedicalOrderController::class, 'index'])->name('orders.index')->middleware('permission:manage_optometry_orders');
-        Route::get('orders/create', [MedicalOrderController::class, 'create'])->name('orders.create')->middleware('permission:manage_optometry_orders');
-        Route::post('orders', [MedicalOrderController::class, 'store'])->name('orders.store')->middleware('permission:manage_optometry_orders');
-        Route::get('orders/{order}', [MedicalOrderController::class, 'show'])->name('orders.show')->middleware('permission:manage_optometry_orders');
-        Route::get('orders/{order}/edit', [MedicalOrderController::class, 'edit'])->name('orders.edit')->middleware('permission:manage_optometry_orders');
-        Route::put('orders/{order}', [MedicalOrderController::class, 'update'])->name('orders.update')->middleware('permission:manage_optometry_orders');
-        Route::get('orders/{order}/print', [MedicalOrderController::class, 'print'])->name('orders.print')->middleware('permission:manage_optometry_orders');
-        Route::get('orders/{order}/pdf', [MedicalOrderController::class, 'pdf'])->name('orders.pdf')->middleware('permission:manage_optometry_orders');
-    });
-
     Route::get('sales', [PosController::class, 'invoices'])->name('sales.index')->middleware('permission:create_sale');
     Route::get('sales/{sale}', [PosController::class, 'show'])->name('sales.show')->middleware('permission:create_sale');
     Route::get('sales/{sale}/ticket', [PosController::class, 'ticket'])->name('sales.ticket')->middleware('permission:create_sale');
@@ -188,7 +98,6 @@ Route::middleware(['auth', 'admin.user', 'active.subscription'])->group(function
     Route::post('cash-register/movement', [CashRegisterController::class, 'movement'])->name('cash-register.movement')->middleware('permission:record_cash_movement');
 
     Route::get('reports', [ReportController::class, 'index'])->name('reports.index')->middleware('permission:view_reports');
-    Route::get('reports/barbers', [BarberReportController::class, 'index'])->name('reports.barbers')->middleware('permission:view_barber_reports');
     Route::prefix('ecommerce')->name('ecommerce-admin.')->middleware(['permission:manage_ecommerce_orders', 'ecommerce.access'])->group(function () {
         Route::get('orders', [EcommerceOrderManagementController::class, 'index'])->name('orders.index');
         Route::get('orders/{sale}', [EcommerceOrderManagementController::class, 'show'])->name('orders.show');

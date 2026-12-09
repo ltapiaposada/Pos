@@ -2,10 +2,8 @@
 
 namespace App\Http\Requests;
 
-use App\Support\CompanyContext;
 use App\Support\CompanyRules;
 use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Validation\Rule;
 
 class SaleRequest extends FormRequest
 {
@@ -40,13 +38,6 @@ class SaleRequest extends FormRequest
         return [
             'branch_id' => ['required', 'integer', CompanyRules::companyScoped('branches')],
             'customer_id' => ['required', 'integer', CompanyRules::companyScoped('customers')],
-            'medical_order_id' => [
-                'nullable',
-                Rule::prohibitedIf(fn () => ! CompanyContext::isOpticService($this->user()?->company)),
-                'integer',
-                CompanyRules::companyScoped('medical_orders'),
-            ],
-            'appointment_id' => ['nullable', 'integer', CompanyRules::companyScoped('appointments')],
             'items' => ['required', 'array', 'min:1'],
             'items.*.product_id' => ['required', 'integer', CompanyRules::companyScoped('products')],
             'items.*.quantity' => ['required', 'numeric', 'min:0.001'],

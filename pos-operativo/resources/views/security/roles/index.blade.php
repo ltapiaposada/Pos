@@ -22,7 +22,7 @@
                 <div class="flex flex-col gap-4 lg:flex-row lg:items-end">
                     <div class="w-full lg:max-w-md">
                         <label for="role-name" class="form-label">Nombre del nuevo rol</label>
-                        <input id="role-name" name="name" value="{{ old('name') }}" class="input @error('name') input-error @enderror" placeholder="Ej.: Barbero" maxlength="60" required>
+                        <input id="role-name" name="name" value="{{ old('name') }}" class="input @error('name') input-error @enderror" placeholder="Ej.: Vendedor" maxlength="60" required>
                         @error('name')<p class="mt-1 text-sm text-error">{{ $message }}</p>@enderror
                     </div>
                     <button class="btn btn-primary" type="submit">Crear rol</button>

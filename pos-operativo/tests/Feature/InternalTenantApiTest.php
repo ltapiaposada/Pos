@@ -2,7 +2,6 @@
 
 namespace Tests\Feature;
 
-use App\Models\Appointment;
 use App\Models\Company;
 use App\Models\CompanyAsset;
 use App\Models\CompanySubscription;
@@ -10,7 +9,6 @@ use App\Models\Customer;
 use App\Models\Product;
 use App\Models\Setting;
 use App\Models\User;
-use App\Services\AppointmentAvailabilityService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Password;
@@ -133,81 +131,6 @@ class InternalTenantApiTest extends TestCase
         $this->assertDatabaseCount('branches', 0);
     }
 
-    public function test_it_registers_an_ecommerce_booking_as_an_unbilled_appointment(): void
-    {
-        $this->seed();
-        config()->set('integration.internal_token', 'test-token');
-        $user = User::withoutGlobalScopes()->where('email', 'admin@pos.test')->firstOrFail();
-        $company = Company::withoutGlobalScopes()->findOrFail($user->company_id);
-        $service = Product::withoutGlobalScopes()->where('company_id', $company->id)->firstOrFail();
-        $service->update(['product_type' => Product::TYPE_SERVICE]);
-        $customer = Customer::withoutGlobalScopes()->create([
-            'company_id' => $company->id,
-            'external_customer_uuid' => '018f0a50-7ec4-7e72-b7d1-0c4f2a8f4f1e',
-            'name' => 'Cliente web',
-            'email' => 'cliente@example.test',
-            'contact_type' => Customer::TYPE_PERSON,
-            'is_active' => true,
-        ]);
-        $scheduledAt = collect(range(1, 14))
-            ->map(fn (int $days) => app(AppointmentAvailabilityService::class)->slots($company->id, now()->addDays($days))->first())
-            ->filter()
-            ->first();
-        $this->assertNotNull($scheduledAt);
-
-        $this->withHeader('X-Internal-Token', 'test-token')
-            ->postJson("/api/v1/tenants/{$company->tenant_uuid}/appointments", [
-                'customer_external_uuid' => $customer->external_customer_uuid,
-                'product_id' => $service->id,
-                'scheduled_at' => $scheduledAt->format('Y-m-d H:i:s'),
-            ])
-            ->assertCreated()
-            ->assertJsonPath('appointment.status', 'pending');
-
-        $this->assertDatabaseHas('appointments', [
-            'company_id' => $company->id,
-            'customer_id' => $customer->id,
-            'product_id' => $service->id,
-            'source' => 'ecommerce',
-            'status' => 'pending',
-            'sale_id' => null,
-        ]);
-
-        $secondSlot = app(AppointmentAvailabilityService::class)
-            ->slots($company->id, $scheduledAt->toDateString())
-            ->first();
-        $this->assertNotNull($secondSlot);
-        $this->withHeader('X-Internal-Token', 'test-token')
-            ->postJson("/api/v1/tenants/{$company->tenant_uuid}/appointments", [
-                'customer_external_uuid' => $customer->external_customer_uuid,
-                'product_id' => $service->id,
-                'scheduled_at' => $secondSlot->format('Y-m-d H:i:s'),
-            ])
-            ->assertUnprocessable()
-            ->assertJsonPath('message', 'Este cliente ya tiene una cita asignada para ese día.');
-
-        $appointment = Appointment::withoutGlobalScopes()->where('customer_id', $customer->id)->firstOrFail();
-        $appointment->update(['status' => Appointment::STATUS_COMPLETED]);
-
-        $this->withHeader('X-Internal-Token', 'test-token')
-            ->postJson("/api/v1/tenants/{$company->tenant_uuid}/appointments", [
-                'customer_external_uuid' => $customer->external_customer_uuid,
-                'product_id' => $service->id,
-                'scheduled_at' => $secondSlot->format('Y-m-d H:i:s'),
-            ])
-            ->assertCreated();
-
-        $appointment = Appointment::withoutGlobalScopes()
-            ->where('customer_id', $customer->id)
-            ->where('status', Appointment::STATUS_PENDING)
-            ->firstOrFail();
-        $this->withHeader('X-Internal-Token', 'test-token')
-            ->postJson("/api/v1/tenants/{$company->tenant_uuid}/customers/{$customer->external_customer_uuid}/appointments/{$appointment->id}/cancel")
-            ->assertOk()
-            ->assertJsonPath('appointment.status', 'cancelled');
-        $this->assertSame('cancelled', $appointment->fresh()->status);
-    }
-
     public function test_it_exposes_the_company_color_palette_to_ecommerce(): void
     {
         $this->seed();
@@ -216,14 +139,14 @@ class InternalTenantApiTest extends TestCase
         $company = Company::withoutGlobalScopes()->findOrFail($user->company_id);
         Setting::withoutGlobalScopes()->updateOrCreate(
             ['company_id' => $company->id, 'key' => 'business'],
-            ['value' => ['currency' => 'COP', 'color_palette' => 'barberia']]
+            ['value' => ['currency' => 'COP', 'color_palette' => 'azul']]
         );
         Setting::forgetValue('business', $company->id);
 
         $this->withHeader('X-Internal-Token', 'test-token')
             ->getJson("/api/v1/tenants/{$company->tenant_uuid}/storefront-theme")
             ->assertOk()
-            ->assertJsonPath('palette.key', 'barberia')
+            ->assertJsonPath('palette.key', 'azul')
             ->assertJsonPath('palette.primary', '#2563EB');
     }
 }

@@ -5,14 +5,10 @@ namespace App\Http\Controllers;
 use App\Http\Requests\EcommerceCheckoutRequest;
 use App\Models\Customer;
 use App\Models\Product;
-use App\Models\RestaurantOrder;
-use App\Models\RestaurantOrderItemSelection;
 use App\Models\Sale;
 use App\Models\Setting;
-use App\Models\User;
 use App\Services\EcommerceOrderService;
 use App\Services\ProductModifierSelectionService;
-use App\Services\RestaurantOrderService;
 use App\Support\CompanyContext;
 use App\Support\StorefrontCache;
 use Illuminate\Http\RedirectResponse;
@@ -27,12 +23,11 @@ class StorefrontController extends Controller
     public function index(Request $request): View
     {
         $companyId = $this->publicCompanyId($request);
-        $isRestaurantCatalog = $this->isRestaurantCatalog($request);
         $search = (string) $request->get('q', '');
         $normalizedSearch = mb_strtolower(trim($search));
         $page = max(1, (int) $request->integer('page', 1));
         $version = (int) Cache::get(StorefrontCache::PRODUCTS_VERSION_KEY, 1);
-        $cacheKey = 'storefront:products:company:'.($companyId ?? 'default').':restaurant:'.(int) $isRestaurantCatalog.':v'.$version.':q:'.md5($normalizedSearch).':p:'.$page;
+        $cacheKey = 'storefront:products:company:'.($companyId ?? 'default').':v'.$version.':q:'.md5($normalizedSearch).':p:'.$page;
         $ttl = now()->addMinutes((int) config('pos.cache.storefront_products_ttl_minutes', 15));
 
         $products = Cache::remember($cacheKey, $ttl, function () use ($search) {
@@ -88,7 +83,6 @@ class StorefrontController extends Controller
             'products' => $products,
             'search' => $search,
             'cartCount' => $this->cartCount($request),
-            'isRestaurantCatalog' => $isRestaurantCatalog,
         ]);
     }
 
@@ -107,7 +101,6 @@ class StorefrontController extends Controller
     public function addToCart(Request $request): RedirectResponse
     {
         $companyId = $this->publicCompanyId($request);
-        $isRestaurantCatalog = $this->isRestaurantCatalog($request);
         $data = $request->validate([
             'product_id' => [
                 'required',
@@ -206,14 +199,12 @@ class StorefrontController extends Controller
             'customer' => $this->resolveCustomer($request),
             'business' => Setting::businessProfile(),
             'cartCount' => $this->cartCount($request),
-            'isRestaurantCatalog' => $this->isRestaurantCatalog($request),
         ]);
     }
 
     public function placeOrder(
         EcommerceCheckoutRequest $request,
-        EcommerceOrderService $orderService,
-        RestaurantOrderService $restaurantOrderService
+        EcommerceOrderService $orderService
     ): RedirectResponse {
         $items = $this->resolveCartItems($request);
         if ($items->isEmpty()) {
@@ -230,16 +221,6 @@ class StorefrontController extends Controller
             'is_active' => true,
         ]);
 
-        if ($this->isRestaurantCatalog($request)) {
-            $order = $this->createRestaurantStorefrontOrder($request, $items, $customer, $restaurantOrderService);
-
-            $request->session()->forget($this->cartSessionKey($request));
-            $request->session()->forget('shop.cart');
-
-            return redirect()->route('shop.orders.show', $order->id)
-                ->with('status', 'Pedido recibido correctamente. El restaurante lo revisara antes de enviarlo a cocina.');
-        }
-
         $order = $orderService->createOrder(
             cartItems: $items->map(function (array $item) {
                 return [
@@ -252,7 +233,7 @@ class StorefrontController extends Controller
                         ->map(fn (array $selection) => [
                             'product_id' => (int) $selection['product_id'],
                             'stock_quantity' => (float) $selection['stock_quantity'],
-                            'selection_action' => $selection['selection_action'] ?? RestaurantOrderItemSelection::ACTION_INCLUDE,
+                            'selection_action' => $selection['selection_action'] ?? ProductModifierSelectionService::ACTION_INCLUDE,
                             'label' => $selection['option_label'] ?? null,
                         ])->values()->all(),
                 ];
@@ -277,22 +258,6 @@ class StorefrontController extends Controller
         $customer = $this->resolveCustomer($request);
         $companyId = $this->publicCompanyId($request);
 
-        if ($this->isRestaurantCatalog($request)) {
-            $orders = RestaurantOrder::query()
-                ->with(['items.product', 'sale'])
-                ->when($companyId !== null, fn ($query) => $query->where('company_id', $companyId))
-                ->where('customer_id', $customer->id)
-                ->whereIn('order_type', [RestaurantOrder::TYPE_TAKEAWAY, RestaurantOrder::TYPE_DELIVERY])
-                ->orderByDesc('opened_at')
-                ->orderByDesc('id')
-                ->paginate(10);
-
-            return view('ecommerce.restaurant_orders.index', [
-                'orders' => $orders,
-                'cartCount' => $this->cartCount($request),
-            ]);
-        }
-
         $orders = Sale::query()
             ->with(['items', 'payments'])
             ->when($companyId !== null, fn ($query) => $query->where('company_id', $companyId))
@@ -312,20 +277,6 @@ class StorefrontController extends Controller
     {
         $customer = $this->resolveCustomer($request);
         $companyId = $this->publicCompanyId($request);
-
-        if ($this->isRestaurantCatalog($request)) {
-            $order = RestaurantOrder::query()
-                ->with(['items.product', 'items.selections', 'sale'])
-                ->when($companyId !== null, fn ($query) => $query->where('company_id', $companyId))
-                ->findOrFail($sale);
-
-            abort_unless((int) $order->customer_id === (int) $customer->id, 403);
-
-            return view('ecommerce.restaurant_orders.show', [
-                'order' => $order,
-                'cartCount' => $this->cartCount($request),
-            ]);
-        }
 
         $sale = Sale::query()
             ->with(['items.serials', 'items.lots.lot', 'payments', 'branch'])
@@ -430,7 +381,7 @@ class StorefrontController extends Controller
             ->map(fn (array $selection) => [
                 'group_id' => (int) ($selection['product_modifier_group_id'] ?? $selection['group_id'] ?? 0),
                 'option_id' => (int) ($selection['product_modifier_option_id'] ?? $selection['option_id'] ?? 0),
-                'action' => (string) ($selection['selection_action'] ?? $selection['action'] ?? RestaurantOrderItemSelection::ACTION_INCLUDE),
+                'action' => (string) ($selection['selection_action'] ?? $selection['action'] ?? ProductModifierSelectionService::ACTION_INCLUDE),
             ])
             ->sortBy([
                 ['group_id', 'asc'],
@@ -513,135 +464,5 @@ class StorefrontController extends Controller
     private function publicCompanyId(Request $request): ?int
     {
         return CompanyContext::publicCompanyId($request);
-    }
-
-    private function createRestaurantStorefrontOrder(
-        Request $request,
-        Collection $items,
-        Customer $customer,
-        RestaurantOrderService $restaurantOrderService
-    ): RestaurantOrder {
-        $branchId = $this->resolveStorefrontBranchId();
-        $ownerUserId = $this->resolveRestaurantOrderOwnerUserId($request, $branchId);
-        $orderType = $request->input('fulfillment_type') === RestaurantOrder::TYPE_TAKEAWAY
-            ? RestaurantOrder::TYPE_TAKEAWAY
-            : RestaurantOrder::TYPE_DELIVERY;
-
-        $payload = [
-            'branch_id' => $branchId,
-            'restaurant_table_id' => null,
-            'customer_id' => $customer->id,
-            'order_type' => $orderType,
-            'notes' => $this->composeRestaurantStorefrontNote($request, $orderType),
-        ];
-
-        $order = $restaurantOrderService->createOrder($payload, $ownerUserId);
-
-        $restaurantOrderService->updateOrder($order, [
-            ...$payload,
-            'items' => $items->map(function (array $item) {
-                return [
-                    'product_id' => $item['product']->id,
-                    'quantity' => $item['quantity'],
-                    'unit_price' => (float) $item['product']->sale_price,
-                    'notes' => null,
-                    'modifier_selections' => collect($item['modifier_selections'] ?? [])
-                        ->map(fn (array $selection) => [
-                            'group_id' => (int) ($selection['product_modifier_group_id'] ?? 0),
-                            'option_id' => (int) ($selection['product_modifier_option_id'] ?? 0),
-                            'action' => $selection['selection_action'] ?? RestaurantOrderItemSelection::ACTION_INCLUDE,
-                        ])->values()->all(),
-                ];
-            })->values()->all(),
-        ]);
-
-        return $order->fresh();
-    }
-
-    private function resolveStorefrontBranchId(): int
-    {
-        $branchId = \App\Models\Branch::query()->orderBy('id')->value('id');
-        abort_unless($branchId, 422, 'No hay una sucursal configurada para procesar pedidos.');
-
-        return (int) $branchId;
-    }
-
-    private function resolveRestaurantOrderOwnerUserId(Request $request, int $branchId): int
-    {
-        $companyId = $this->publicCompanyId($request);
-        $staffUserId = User::query()
-            ->where('company_id', $companyId)
-            ->where('branch_id', $branchId)
-            ->whereDoesntHave('roles', fn ($query) => $query->where('name', 'customer'))
-            ->orderBy('id')
-            ->value('id');
-
-        if ($staffUserId) {
-            return (int) $staffUserId;
-        }
-
-        $fallbackUserId = User::query()
-            ->where('company_id', $companyId)
-            ->whereDoesntHave('roles', fn ($query) => $query->where('name', 'customer'))
-            ->orderBy('id')
-            ->value('id');
-
-        if ($fallbackUserId) {
-            return (int) $fallbackUserId;
-        }
-
-        return (int) $request->user()->id;
-    }
-
-    private function composeRestaurantStorefrontNote(Request $request, string $orderType): string
-    {
-        $lines = [
-            'Origen: Pedido web restaurante',
-            'Tipo de pedido: '.($orderType === RestaurantOrder::TYPE_TAKEAWAY ? 'Para llevar' : 'Domicilio'),
-            'Metodo de pago solicitado: '.$this->paymentMethodLabel((string) $request->input('payment_method', 'transfer')),
-        ];
-
-        if ($reference = trim((string) $request->input('payment_reference'))) {
-            $lines[] = 'Referencia de pago: '.$reference;
-        }
-
-        if ($orderType === RestaurantOrder::TYPE_DELIVERY && $address = trim((string) $request->input('address'))) {
-            $lines[] = 'Direccion: '.$address;
-        }
-
-        if ($phone = trim((string) $request->input('phone'))) {
-            $lines[] = 'Telefono: '.$phone;
-        }
-
-        if ($note = trim((string) $request->input('customer_note'))) {
-            $lines[] = 'Nota del cliente: '.$note;
-        }
-
-        return implode(PHP_EOL, $lines);
-    }
-
-    private function paymentMethodLabel(string $method): string
-    {
-        return match ($method) {
-            'transfer' => 'Transferencia por validar',
-            'qr' => 'QR por validar',
-            'contraentrega' => 'Contraentrega',
-            default => 'Pago manual',
-        };
-    }
-
-    private function isRestaurantCatalog(Request $request): bool
-    {
-        $company = CompanyContext::publicCompany($request);
-        if (! $company) {
-            return false;
-        }
-
-        if ($company->companyType?->slug === 'restaurant') {
-            return true;
-        }
-
-        return app(\App\Services\SubscriptionAccessService::class)
-            ->hasPaidActiveServiceSubscription($company, 'restaurant');
     }
 }

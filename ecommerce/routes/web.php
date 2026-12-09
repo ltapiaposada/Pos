@@ -2,21 +2,12 @@
 
 use App\Http\Controllers\StorefrontCartController;
 use App\Http\Controllers\StorefrontController;
-use App\Http\Controllers\StorefrontAppointmentController;
 use App\Http\Controllers\StorefrontCustomerAuthController;
 use App\Http\Controllers\StorefrontCustomerPasswordController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/preview/{companyId}', [StorefrontController::class, 'preview'])->name('storefront.preview');
 Route::get('/', [StorefrontController::class, 'index'])->name('storefront.index');
-Route::get('/apartar-cupo/{token}', [StorefrontController::class, 'bookingCode'])->whereUuid('token')->name('shop.booking-code');
-Route::get('/agendar', [StorefrontController::class, 'appointments'])->name('shop.appointments');
-Route::post('/agendar', [StorefrontController::class, 'bookAppointment'])->middleware('throttle:20,1')->name('shop.appointments.store');
-Route::post('/agendar/cupo-disponible', [StorefrontController::class, 'appointmentQuote'])->middleware('throttle:30,1')->name('shop.appointments.quote');
-Route::get('/mis-citas', [StorefrontAppointmentController::class, 'index'])->name('shop.customer-appointments.index');
-Route::post('/mis-citas/{appointmentId}/cancelar', [StorefrontAppointmentController::class, 'cancel'])->name('shop.customer-appointments.cancel');
-Route::get('/horarios-disponibles', [StorefrontController::class, 'appointmentSlots'])->name('shop.appointment-slots');
-Route::get('/fechas-disponibles', [StorefrontController::class, 'appointmentDates'])->name('shop.appointment-dates');
 Route::get('/ingresar', [StorefrontCustomerAuthController::class, 'login'])->name('shop.login');
 Route::post('/ingresar', [StorefrontCustomerAuthController::class, 'authenticate'])->name('shop.login.store');
 Route::get('/registrate', [StorefrontCustomerAuthController::class, 'create'])->name('shop.register');

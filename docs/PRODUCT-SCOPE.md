@@ -9,7 +9,6 @@
 - Contabilidad base
 - Multiempresa
 - Ecommerce
-- Restaurante
 
 ## Alcance vendible hoy
 
@@ -34,12 +33,6 @@
 - Seguimiento basico
 - Pago manual por transferencia o QR
 - Contraentrega
-
-### Restaurante
-- Catalogo/menu web
-- Pedidos delivery o para llevar
-- Flujo hacia cocina
-- Cierre posterior en operacion/caja
 
 ## Lo que no debe prometerse todavia
 - Pasarela de pago automatica

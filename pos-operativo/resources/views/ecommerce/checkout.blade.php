@@ -9,13 +9,11 @@
         <header class="shop-page-header"><div><div class="shop-page-header__eyebrow">Ultimo paso</div><h1>Finalizar compra</h1><p>Completa los datos para enviar tu pedido.</p></div><a href="{{ route('shop.cart') }}" class="shop-action shop-action--soft">Volver al carrito</a></header>
         <div class="checkout-layout">
             <section class="shop-surface"><h2>Datos del pedido</h2>
-                @if ($isRestaurantCatalog)<div class="shop-notice">Tu pedido sera revisado antes de pasar a preparacion.</div>@endif
                 <div class="shop-notice">El pedido se registra de inmediato. Las transferencias y pagos QR se confirman despues de validar la referencia.</div>
                 <form method="POST" action="{{ route('shop.place-order') }}" class="shop-form-grid">@csrf
                     <div class="shop-field"><label>Nombre</label><input class="shop-input" value="{{ auth()->user()->name }}" disabled></div>
                     <div class="shop-field"><label>Correo electronico</label><input class="shop-input" value="{{ auth()->user()->email }}" disabled></div>
                     <div class="shop-field"><label for="phone">Telefono</label><input id="phone" name="phone" class="shop-input" value="{{ old('phone', $customer->phone) }}" placeholder="Ej: 300 123 4567"></div>
-                    @if ($isRestaurantCatalog)<div class="shop-field"><label for="fulfillment_type">Tipo de pedido</label><select id="fulfillment_type" name="fulfillment_type" class="shop-input"><option value="delivery" @selected(old('fulfillment_type', 'delivery') === 'delivery')>Domicilio</option><option value="takeaway" @selected(old('fulfillment_type') === 'takeaway')>Para llevar</option></select></div>@endif
                     <div class="shop-field shop-field--full"><label for="address">Direccion de entrega</label><input id="address" name="address" class="shop-input" required value="{{ old('address', $customer->address) }}" placeholder="Ej: Calle 123 # 45-67, apartamento 201"></div>
                     <div class="shop-field"><label for="payment_method">Metodo de pago</label><select id="payment_method" name="payment_method" class="shop-input" required><option value="transfer" @selected(old('payment_method', 'transfer') === 'transfer')>Transferencia bancaria</option><option value="contraentrega" @selected(old('payment_method') === 'contraentrega')>Contraentrega</option>@if ($paymentQrUrl)<option value="qr" @selected(old('payment_method') === 'qr')>QR</option>@endif</select></div>
                     <div class="shop-field"><label for="coupon_code">Cupon</label><input id="coupon_code" name="coupon_code" class="shop-input" value="{{ old('coupon_code') }}" placeholder="Ej: BIENVENIDO10"></div>

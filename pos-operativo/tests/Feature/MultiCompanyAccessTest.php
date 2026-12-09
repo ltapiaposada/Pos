@@ -501,44 +501,6 @@ class MultiCompanyAccessTest extends TestCase
             ->assertForbidden();
     }
 
-    public function test_login_redirects_to_subscription_selector_when_company_has_multiple_paid_active_plans(): void
-    {
-        $this->seed(RolePermissionSeeder::class);
-        [$company, $branch] = $this->makeCompanyContext();
-        $admin = $this->makeUser($company, $branch, 'admin@multi-plan.test', 'admin');
-
-        CompanySubscription::withoutGlobalScopes()->create([
-            'company_id' => $company->id,
-            'plan_type' => 'pos',
-            'billing_period' => 'monthly',
-            'start_date' => now()->subDays(2)->toDateString(),
-            'end_date' => now()->addDays(20)->toDateString(),
-            'status' => CompanySubscription::STATUS_ACTIVE,
-            'payment_status' => CompanySubscription::PAYMENT_STATUS_PAID,
-        ]);
-
-        CompanySubscription::withoutGlobalScopes()->create([
-            'company_id' => $company->id,
-            'plan_type' => 'restaurant',
-            'billing_period' => 'monthly',
-            'start_date' => now()->subDays(1)->toDateString(),
-            'end_date' => now()->addDays(15)->toDateString(),
-            'status' => CompanySubscription::STATUS_ACTIVE,
-            'payment_status' => CompanySubscription::PAYMENT_STATUS_PAID,
-        ]);
-
-        $this->post(route('login'), [
-            'email' => 'admin@multi-plan.test',
-            'password' => 'password',
-        ])->assertRedirect(route('subscription-context.index'));
-
-        $this->actingAs($admin)
-            ->get(route('subscription-context.index'))
-            ->assertOk()
-            ->assertSee('POS')
-            ->assertSee('Restaurante');
-    }
-
     public function test_company_user_cannot_view_sale_from_another_company(): void
     {
         $this->seed(RolePermissionSeeder::class);
@@ -647,7 +609,7 @@ class MultiCompanyAccessTest extends TestCase
     #[Group('retired-separation')]
     public function test_storefront_resolves_products_by_company_domain(): void
     {
-        [$companyA] = $this->makeCompanyContext('restaurant', 'Restaurante A', 'restaurante-a.test');
+        [$companyA] = $this->makeCompanyContext('pos', 'Comercio A', 'comercio-a.test');
         [$companyB] = $this->makeCompanyContext('pos', 'Tienda B', 'tienda-b.test');
 
         Product::query()->create([
@@ -674,7 +636,7 @@ class MultiCompanyAccessTest extends TestCase
             'is_visible_ecommerce' => true,
         ]);
 
-        $this->get('http://restaurante-a.test/')
+        $this->get('http://comercio-a.test/')
             ->assertOk()
             ->assertSee('Hamburguesa A')
             ->assertDontSee('Producto B');
@@ -683,7 +645,7 @@ class MultiCompanyAccessTest extends TestCase
     #[Group('retired-separation')]
     public function test_storefront_cart_is_isolated_per_public_domain(): void
     {
-        [$companyA] = $this->makeCompanyContext('restaurant', 'Restaurante A', 'restaurante-a.test');
+        [$companyA] = $this->makeCompanyContext('pos', 'Comercio A', 'comercio-a.test');
         [$companyB] = $this->makeCompanyContext('pos', 'Tienda B', 'tienda-b.test');
 
         $productA = Product::query()->create([
@@ -710,13 +672,13 @@ class MultiCompanyAccessTest extends TestCase
             'is_visible_ecommerce' => true,
         ]);
 
-        $this->post('http://restaurante-a.test/carrito/items', [
+        $this->post('http://comercio-a.test/carrito/items', [
             'product_id' => $productA->id,
             'quantity' => 2,
         ])
             ->assertRedirect();
 
-        $this->get('http://restaurante-a.test/carrito')
+        $this->get('http://comercio-a.test/carrito')
             ->assertOk()
             ->assertSee('Hamburguesa A');
 
@@ -728,11 +690,11 @@ class MultiCompanyAccessTest extends TestCase
     public function test_product_update_allows_visibility_changes_when_existing_modifier_options_are_legacy_labels(): void
     {
         $this->seed(RolePermissionSeeder::class);
-        [$company, $branch] = $this->makeCompanyContext('restaurant', 'Restaurante Demo');
+        [$company, $branch] = $this->makeCompanyContext('pos', 'Comercio Demo');
         $admin = $this->makeUser($company, $branch, 'admin@legacy-product.test', 'admin');
         CompanySubscription::withoutGlobalScopes()->create([
             'company_id' => $company->id,
-            'plan_type' => 'restaurant',
+            'plan_type' => 'pos',
             'billing_period' => 'monthly',
             'start_date' => now()->subDay()->toDateString(),
             'end_date' => now()->addMonth()->toDateString(),
@@ -823,48 +785,6 @@ class MultiCompanyAccessTest extends TestCase
             'id' => $product->id,
             'is_visible_ecommerce' => true,
         ]);
-    }
-
-    public function test_pos_service_cannot_access_restaurant_routes_even_with_permissions(): void
-    {
-        $this->seed(RolePermissionSeeder::class);
-        [$company, $branch] = $this->makeCompanyContext('pos', 'Empresa POS');
-        $admin = $this->makeUser($company, $branch, 'admin@pos-service.test', 'admin');
-
-        CompanySubscription::withoutGlobalScopes()->create([
-            'company_id' => $company->id,
-            'plan_type' => 'pos',
-            'billing_period' => 'monthly',
-            'start_date' => now()->subDay()->toDateString(),
-            'end_date' => now()->addMonth()->toDateString(),
-            'status' => CompanySubscription::STATUS_ACTIVE,
-            'payment_status' => CompanySubscription::PAYMENT_STATUS_PAID,
-        ]);
-
-        $this->actingAs($admin)
-            ->get(route('restaurant.index'))
-            ->assertForbidden();
-    }
-
-    public function test_restaurant_service_cannot_access_pos_routes_even_with_permissions(): void
-    {
-        $this->seed(RolePermissionSeeder::class);
-        [$company, $branch] = $this->makeCompanyContext('restaurant', 'Empresa Restaurante');
-        $admin = $this->makeUser($company, $branch, 'admin@restaurant-service.test', 'admin');
-
-        CompanySubscription::withoutGlobalScopes()->create([
-            'company_id' => $company->id,
-            'plan_type' => 'restaurant',
-            'billing_period' => 'monthly',
-            'start_date' => now()->subDay()->toDateString(),
-            'end_date' => now()->addMonth()->toDateString(),
-            'status' => CompanySubscription::STATUS_ACTIVE,
-            'payment_status' => CompanySubscription::PAYMENT_STATUS_PAID,
-        ]);
-
-        $this->actingAs($admin)
-            ->get(route('pos.index'))
-            ->assertForbidden();
     }
 
     public function test_product_form_offers_group_mode_when_service_is_pos(): void
@@ -1076,29 +996,6 @@ class MultiCompanyAccessTest extends TestCase
             'product_id' => $product->id,
             'name' => 'Proteina',
         ]);
-    }
-
-    public function test_product_form_offers_group_mode_when_service_is_restaurant(): void
-    {
-        $this->seed(RolePermissionSeeder::class);
-        [$company, $branch] = $this->makeCompanyContext('restaurant', 'Empresa Restaurante');
-        $admin = $this->makeUser($company, $branch, 'admin@product-restaurant.test', 'admin');
-
-        CompanySubscription::withoutGlobalScopes()->create([
-            'company_id' => $company->id,
-            'plan_type' => 'restaurant',
-            'billing_period' => 'monthly',
-            'start_date' => now()->subDay()->toDateString(),
-            'end_date' => now()->addMonth()->toDateString(),
-            'status' => CompanySubscription::STATUS_ACTIVE,
-            'payment_status' => CompanySubscription::PAYMENT_STATUS_PAID,
-        ]);
-
-        $this->actingAs($admin)
-            ->get(route('products.create'))
-            ->assertOk()
-            ->assertSee('¿El kit maneja grupos de componentes?')
-            ->assertSee('id="modifier-fields" class="mt-6 hidden"', false);
     }
 
     private function makeCompanyContext(string $slug = 'pos', string $name = 'Empresa Demo', ?string $domain = null): array

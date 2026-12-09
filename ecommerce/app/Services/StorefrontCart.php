@@ -19,17 +19,14 @@ class StorefrontCart
     }
 
     /** @param array<string, mixed> $product */
-    public function add(int $companyId, array $product, int|float $quantity, ?int $variantId = null, ?string $appointmentAt = null): void
+    public function add(int $companyId, array $product, int|float $quantity, ?int $variantId = null): void
     {
         abort_unless($product['is_active'] ?? false, 422, 'Este producto ya no está disponible.');
 
         $payload = $product['payload'] ?? [];
         $variant = collect($payload['variants'] ?? [])->firstWhere('id', $variantId);
-        $isAppointment = ($payload['product_type'] ?? null) === 'service';
-        abort_if($isAppointment && blank($appointmentAt), 422, 'Selecciona la fecha y hora para reservar este servicio.');
-        abort_if($isAppointment && (float) $quantity !== 1.0, 422, 'Cada cita debe reservarse de una en una.');
 
-        $lineKey = $product['id'].':'.($variant['id'] ?? 'base').($isAppointment ? ':'.sha1((string) $appointmentAt) : '');
+        $lineKey = $product['id'].':'.($variant['id'] ?? 'base');
         $items = $this->items($companyId)->all();
         $unitPrice = (float) ($variant['price'] ?? $product['price']);
         $stock = $product['stock'] === null ? null : (float) $product['stock'];
@@ -50,7 +47,6 @@ class StorefrontCart
             'unit_price' => $unitPrice,
             'tax_rate' => (float) $product['tax_rate'],
             'currency' => $product['currency'],
-            'appointment_at' => $isAppointment ? $appointmentAt : null,
         ];
 
         session([$this->key($companyId) => $items]);
@@ -60,7 +56,6 @@ class StorefrontCart
     {
         $items = $this->items($companyId)->all();
         abort_unless(isset($items[$lineKey]), 404);
-        abort_if(! empty($items[$lineKey]['appointment_at']) && (float) $quantity !== 1.0, 422, 'Cada cita se reserva individualmente.');
         $items[$lineKey]['quantity'] = min(999, max(1, (float) $quantity));
         session([$this->key($companyId) => $items]);
     }

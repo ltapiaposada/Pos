@@ -413,8 +413,7 @@ class DashboardController extends Controller
     private function saveEntitlements(Tenant $company, array $enabledServices): void
     {
         // La tienda virtual siempre factura e inventaría a través del POS.
-        // Al habilitar E-commerce se habilita su dependencia técnica, aun si
-        // el plan comercial elegido es Óptica o Barbería.
+        // Al habilitar E-commerce se habilita su dependencia técnica.
         if (in_array('ecommerce', $enabledServices, true) && ! in_array('pos', $enabledServices, true)) {
             $enabledServices[] = 'pos';
         }
@@ -531,22 +530,12 @@ class DashboardController extends Controller
 
     private function ensureBaseCatalog(): void
     {
-        $barberia = PlatformService::firstOrCreate(['slug' => 'pos'], ['name' => 'Barbería', 'is_active' => true]);
+        $pos = PlatformService::firstOrCreate(['slug' => 'pos'], ['name' => 'POS', 'is_active' => true]);
         PlatformService::firstOrCreate(['slug' => 'ecommerce'], ['name' => 'E-commerce', 'is_active' => true]);
-        $optica = PlatformService::firstOrCreate(['slug' => 'optic'], ['name' => 'Óptica', 'is_active' => true]);
 
-        Plan::firstOrCreate(['slug' => 'barberia-mensual'], [
-            'platform_service_id' => $barberia->id,
-            'name' => 'Barbería mensual',
-            'billing_period' => 'monthly',
-            'price' => 0,
-            'currency' => 'COP',
-            'is_active' => true,
-        ]);
-
-        Plan::firstOrCreate(['slug' => 'optica-mensual'], [
-            'platform_service_id' => $optica->id,
-            'name' => 'Óptica mensual',
+        Plan::firstOrCreate(['slug' => 'pos-mensual'], [
+            'platform_service_id' => $pos->id,
+            'name' => 'POS mensual',
             'billing_period' => 'monthly',
             'price' => 0,
             'currency' => 'COP',

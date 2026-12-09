@@ -87,14 +87,6 @@
                     <div class="flex justify-between"><span>Cambio</span><span>${{ number_format($sale->change_total, 2) }}</span></div>
                 </div>
                 <div class="mt-4">
-                    @if ($sale->medicalOrder)
-                        <div class="rounded-2xl border border-primary/20 bg-primary/5 p-3 text-sm">
-                            <p class="font-semibold">Orden medica vinculada</p>
-                            <p class="text-base-content/70">Orden #{{ $sale->medicalOrder->id }} del paciente {{ $sale->customer?->name ?? 'N/A' }}</p>
-                            <a href="{{ route('optometry.orders.show', $sale->medicalOrder) }}" class="btn btn-outline btn-xs mt-2">Ver orden</a>
-                        </div>
-                    @endif
-
                     <div class="mt-4">
                         @php
                             $creditGranted = $sale->payments->where('method', \App\Models\Payment::METHOD_CREDIT)->sum('amount');

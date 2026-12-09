@@ -185,7 +185,7 @@
                 @php
                     $variantOptions = $product->variants;
                     $hasVariantOptions = $variantOptions->isNotEmpty();
-                    $modifierGroups = ($product->uses_component_groups || $isRestaurantCatalog)
+                    $modifierGroups = $product->uses_component_groups
                         ? $product->modifierGroups->filter(fn ($group) => $group->options->isNotEmpty())->values()
                         : collect();
                     $hasMenuCustomizer = $modifierGroups->isNotEmpty();

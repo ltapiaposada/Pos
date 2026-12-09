@@ -17,7 +17,6 @@ class DatabaseSeeder extends Seeder
     {
         $seeders = [
             KickoffSeeder::class,
-            OptometryDiagnosisSeeder::class,
         ];
 
         if ($this->shouldSeedDemoData()) {

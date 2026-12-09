@@ -19,23 +19,23 @@ class RolePermissionManagementTest extends TestCase
     {
         app(PermissionRegistrar::class)->forgetCachedPermissions();
         $manageUsers = Permission::findOrCreate('manage_users', 'web');
-        $manageAppointments = Permission::findOrCreate('manage_appointments', 'web');
+        $manageProducts = Permission::findOrCreate('manage_products', 'web');
         $admin = Role::findOrCreate('admin', 'web');
         $admin->givePermissionTo($manageUsers);
-        $company = $this->activeCompany('Barbería de prueba');
+        $company = $this->activeCompany('Comercio de prueba');
         $user = User::factory()->create(['company_id' => $company->id]);
         $user->assignRole($admin);
 
         $this->actingAs($user)
             ->post(route('security.roles.store'), [
                 'name' => 'Recepción',
-                'permissions' => ['manage_appointments'],
+                'permissions' => ['manage_products'],
             ])
             ->assertRedirect(route('security.roles.index'))
             ->assertSessionHas('status', 'El rol Recepción fue creado correctamente.');
 
         $role = Role::query()->where('company_id', $company->id)->where('name', 'Recepción')->firstOrFail();
-        $this->assertTrue($role->hasPermissionTo($manageAppointments));
+        $this->assertTrue($role->hasPermissionTo($manageProducts));
     }
 
     public function test_a_role_name_must_be_unique(): void
@@ -44,7 +44,7 @@ class RolePermissionManagementTest extends TestCase
         $manageUsers = Permission::findOrCreate('manage_users', 'web');
         $admin = Role::findOrCreate('admin', 'web');
         $admin->givePermissionTo($manageUsers);
-        $company = $this->activeCompany('Barbería de prueba');
+        $company = $this->activeCompany('Comercio de prueba');
         $user = User::factory()->create(['company_id' => $company->id]);
         $user->assignRole($admin);
 
@@ -85,28 +85,6 @@ class RolePermissionManagementTest extends TestCase
         $this->post(route('security.roles.store'), ['name' => 'Recepción privada'])->assertSessionDoesntHaveErrors();
 
         $this->assertSame(2, Role::query()->where('name', 'Recepción privada')->count());
-    }
-
-    public function test_barbershop_role_configuration_hides_other_business_modules_and_uses_spanish_labels(): void
-    {
-        app(PermissionRegistrar::class)->forgetCachedPermissions();
-        $manageUsers = Permission::findOrCreate('manage_users', 'web');
-        Permission::findOrCreate('manage_optometry_orders', 'web');
-        Permission::findOrCreate('manage_restaurant', 'web');
-        Permission::findOrCreate('manage_ecommerce_orders', 'web');
-        Permission::findOrCreate('manage_purchases', 'web');
-        $admin = Role::findOrCreate('admin', 'web');
-        $admin->givePermissionTo($manageUsers);
-        $user = User::factory()->create();
-        $user->assignRole($admin);
-
-        $this->actingAs($user)
-            ->get(route('security.roles.index'))
-            ->assertOk()
-            ->assertSee('Gestionar compras')
-            ->assertDontSee('manage_optometry_orders')
-            ->assertDontSee('manage_restaurant')
-            ->assertDontSee('manage_ecommerce_orders');
     }
 
     public function test_customer_role_is_not_exposed_or_editable_from_operational_role_management(): void

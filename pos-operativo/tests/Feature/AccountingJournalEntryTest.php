@@ -16,7 +16,7 @@ class AccountingJournalEntryTest extends TestCase
 
     public function test_journal_numbers_are_unique_per_company(): void
     {
-        $companies = collect(['Barbería QA', 'Óptica QA'])->map(
+        $companies = collect(['Comercio A QA', 'Comercio B QA'])->map(
             fn ($name) => Company::query()->create(['name' => $name, 'status' => Company::STATUS_ACTIVE])
         );
         $number = 'VS-'.now()->format('Ymd').'-0001';

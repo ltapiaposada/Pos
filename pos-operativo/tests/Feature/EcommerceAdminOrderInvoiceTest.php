@@ -306,20 +306,4 @@ class EcommerceAdminOrderInvoiceTest extends TestCase
             ->assertDontSee('value="open"', false);
     }
 
-    public function test_restaurant_service_order_index_only_suggests_restaurant_statuses(): void
-    {
-        $this->seed();
-
-        $admin = User::query()->where('email', 'admin@pos.test')->firstOrFail();
-        session(['active_subscription_plan_type' => 'restaurant']);
-
-        $this->actingAs($admin)
-            ->get(route('ecommerce-admin.orders.index'))
-            ->assertOk()
-            ->assertSee('value="ready"', false)
-            ->assertSee('value="closed"', false)
-            ->assertSee('value="sent_to_kitchen"', false)
-            ->assertDontSee('value="paid"', false)
-            ->assertDontSee('value="shipped"', false);
-    }
 }

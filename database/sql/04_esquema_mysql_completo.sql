@@ -26,7 +26,7 @@ CREATE TABLE `sx_adm_administracion_migrations` (
   `migration` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
   `batch` int NOT NULL,
   PRIMARY KEY (`id`)
-) ENGINE=InnoDB AUTO_INCREMENT=10 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!50503 SET character_set_client = utf8mb4 */;
@@ -188,9 +188,9 @@ CREATE TABLE `sx_adm_platform_services` (
   `slug` varchar(50) COLLATE utf8mb4_unicode_ci NOT NULL,
   `name` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
   `is_active` tinyint(1) NOT NULL DEFAULT '1',
-  `pos_profile` varchar(20) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
+  `pos_profile` varchar(20) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `sx_adm_platform_services_slug_unique` (`slug`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -370,7 +370,7 @@ CREATE TABLE `sx_ec_ecommerce_migrations` (
   `migration` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
   `batch` int NOT NULL,
   PRIMARY KEY (`id`)
-) ENGINE=InnoDB AUTO_INCREMENT=8 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!50503 SET character_set_client = utf8mb4 */;
@@ -429,73 +429,6 @@ CREATE TABLE `sx_pos_accounting_period_closures` (
   KEY `sx_pos_accounting_period_closures_user_id_foreign` (`user_id`),
   CONSTRAINT `sx_pos_accounting_period_closures_journal_entry_id_foreign` FOREIGN KEY (`journal_entry_id`) REFERENCES `sx_pos_journal_entries` (`id`) ON DELETE RESTRICT,
   CONSTRAINT `sx_pos_accounting_period_closures_user_id_foreign` FOREIGN KEY (`user_id`) REFERENCES `sx_pos_users` (`id`) ON DELETE RESTRICT
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-/*!40101 SET character_set_client = @saved_cs_client */;
-/*!40101 SET @saved_cs_client     = @@character_set_client */;
-/*!50503 SET character_set_client = utf8mb4 */;
-CREATE TABLE `sx_pos_appointment_schedules` (
-  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
-  `company_id` bigint unsigned NOT NULL,
-  `day_of_week` tinyint unsigned NOT NULL,
-  `period` tinyint unsigned NOT NULL DEFAULT '1',
-  `is_open` tinyint(1) NOT NULL DEFAULT '0',
-  `starts_at` time DEFAULT NULL,
-  `ends_at` time DEFAULT NULL,
-  `slot_minutes` smallint unsigned NOT NULL DEFAULT '30',
-  `created_at` timestamp NULL DEFAULT NULL,
-  `updated_at` timestamp NULL DEFAULT NULL,
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `appointment_schedules_company_day_period_unique` (`company_id`,`day_of_week`,`period`),
-  KEY `sx_pos_appointment_schedules_company_id_index` (`company_id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-/*!40101 SET character_set_client = @saved_cs_client */;
-/*!40101 SET @saved_cs_client     = @@character_set_client */;
-/*!50503 SET character_set_client = utf8mb4 */;
-CREATE TABLE `sx_pos_appointment_unavailable_dates` (
-  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
-  `company_id` bigint unsigned NOT NULL,
-  `unavailable_on` date NOT NULL,
-  `created_at` timestamp NULL DEFAULT NULL,
-  `updated_at` timestamp NULL DEFAULT NULL,
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `appointment_unavailable_dates_company_date_unique` (`company_id`,`unavailable_on`),
-  KEY `sx_pos_appointment_unavailable_dates_company_id_index` (`company_id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-/*!40101 SET character_set_client = @saved_cs_client */;
-/*!40101 SET @saved_cs_client     = @@character_set_client */;
-/*!50503 SET character_set_client = utf8mb4 */;
-CREATE TABLE `sx_pos_appointments` (
-  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
-  `company_id` bigint unsigned NOT NULL,
-  `branch_id` bigint unsigned DEFAULT NULL,
-  `customer_id` bigint unsigned NOT NULL,
-  `product_id` bigint unsigned NOT NULL,
-  `sale_id` bigint unsigned DEFAULT NULL,
-  `created_by_user_id` bigint unsigned DEFAULT NULL,
-  `barber_user_id` bigint unsigned DEFAULT NULL,
-  `scheduled_at` datetime NOT NULL,
-  `duration_minutes` smallint unsigned NOT NULL DEFAULT '30',
-  `status` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'pending',
-  `source` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'pos',
-  `notes` text COLLATE utf8mb4_unicode_ci,
-  `created_at` timestamp NULL DEFAULT NULL,
-  `updated_at` timestamp NULL DEFAULT NULL,
-  PRIMARY KEY (`id`),
-  KEY `sx_pos_appointments_company_id_scheduled_at_status_index` (`company_id`,`scheduled_at`,`status`),
-  KEY `sx_pos_appointments_customer_id_scheduled_at_index` (`customer_id`,`scheduled_at`),
-  KEY `sx_pos_appointments_company_id_index` (`company_id`),
-  KEY `sx_pos_appointments_branch_id_foreign` (`branch_id`),
-  KEY `sx_pos_appointments_product_id_foreign` (`product_id`),
-  KEY `sx_pos_appointments_sale_id_foreign` (`sale_id`),
-  KEY `sx_pos_appointments_created_by_user_id_foreign` (`created_by_user_id`),
-  KEY `sx_pos_appointments_barber_user_id_foreign` (`barber_user_id`),
-  KEY `sx_pos_appointments_company_id_barber_user_id_scheduled_at_index` (`company_id`,`barber_user_id`,`scheduled_at`),
-  CONSTRAINT `sx_pos_appointments_barber_user_id_foreign` FOREIGN KEY (`barber_user_id`) REFERENCES `sx_pos_users` (`id`) ON DELETE SET NULL,
-  CONSTRAINT `sx_pos_appointments_branch_id_foreign` FOREIGN KEY (`branch_id`) REFERENCES `sx_pos_branches` (`id`) ON DELETE SET NULL,
-  CONSTRAINT `sx_pos_appointments_created_by_user_id_foreign` FOREIGN KEY (`created_by_user_id`) REFERENCES `sx_pos_users` (`id`) ON DELETE SET NULL,
-  CONSTRAINT `sx_pos_appointments_customer_id_foreign` FOREIGN KEY (`customer_id`) REFERENCES `sx_pos_customers` (`id`) ON DELETE CASCADE,
-  CONSTRAINT `sx_pos_appointments_product_id_foreign` FOREIGN KEY (`product_id`) REFERENCES `sx_pos_products` (`id`) ON DELETE RESTRICT,
-  CONSTRAINT `sx_pos_appointments_sale_id_foreign` FOREIGN KEY (`sale_id`) REFERENCES `sx_pos_sales` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
@@ -605,54 +538,6 @@ CREATE TABLE `sx_pos_categories` (
 /*!40101 SET character_set_client = @saved_cs_client */;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!50503 SET character_set_client = utf8mb4 */;
-CREATE TABLE `sx_pos_clinical_records` (
-  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
-  `company_id` bigint unsigned NOT NULL,
-  `customer_id` bigint unsigned NOT NULL,
-  `created_by_user_id` bigint unsigned DEFAULT NULL,
-  `examined_at` datetime NOT NULL,
-  `reason_for_consultation` text COLLATE utf8mb4_unicode_ci NOT NULL,
-  `medical_history` text COLLATE utf8mb4_unicode_ci,
-  `ocular_history` text COLLATE utf8mb4_unicode_ci,
-  `examination` text COLLATE utf8mb4_unicode_ci,
-  `diagnosis` text COLLATE utf8mb4_unicode_ci,
-  `treatment_plan` text COLLATE utf8mb4_unicode_ci,
-  `observations` text COLLATE utf8mb4_unicode_ci,
-  `professional_name` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
-  `professional_license` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
-  `created_at` timestamp NULL DEFAULT NULL,
-  `updated_at` timestamp NULL DEFAULT NULL,
-  `previous_rx_od` text COLLATE utf8mb4_unicode_ci,
-  `previous_rx_oi` text COLLATE utf8mb4_unicode_ci,
-  `av_sc_vl_od` varchar(40) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
-  `av_sc_vl_oi` varchar(40) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
-  `av_sc_vl_ao` varchar(40) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
-  `pinhole` varchar(40) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
-  `av_sc_vp_od` varchar(40) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
-  `av_sc_vp_oi` varchar(40) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
-  `av_sc_vp_ao` varchar(40) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
-  `dominant_eye` varchar(40) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
-  `refraction_od` text COLLATE utf8mb4_unicode_ci,
-  `refraction_oi` text COLLATE utf8mb4_unicode_ci,
-  `subjective_od` text COLLATE utf8mb4_unicode_ci,
-  `subjective_oi` text COLLATE utf8mb4_unicode_ci,
-  `final_rx_od` text COLLATE utf8mb4_unicode_ci,
-  `final_rx_oi` text COLLATE utf8mb4_unicode_ci,
-  `final_av` varchar(40) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
-  `add_power` varchar(40) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
-  `pupillary_distance` varchar(40) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
-  `lens_type` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
-  `conduct` text COLLATE utf8mb4_unicode_ci,
-  PRIMARY KEY (`id`),
-  KEY `sx_pos_clinical_records_customer_id_foreign` (`customer_id`),
-  KEY `sx_pos_clinical_records_created_by_user_id_foreign` (`created_by_user_id`),
-  KEY `sx_pos_clinical_records_company_id_customer_id_examined_at_index` (`company_id`,`customer_id`,`examined_at`),
-  CONSTRAINT `sx_pos_clinical_records_created_by_user_id_foreign` FOREIGN KEY (`created_by_user_id`) REFERENCES `sx_pos_users` (`id`) ON DELETE SET NULL,
-  CONSTRAINT `sx_pos_clinical_records_customer_id_foreign` FOREIGN KEY (`customer_id`) REFERENCES `sx_pos_customers` (`id`) ON DELETE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-/*!40101 SET character_set_client = @saved_cs_client */;
-/*!40101 SET @saved_cs_client     = @@character_set_client */;
-/*!50503 SET character_set_client = utf8mb4 */;
 CREATE TABLE `sx_pos_company_assets` (
   `id` bigint unsigned NOT NULL AUTO_INCREMENT,
   `company_id` bigint unsigned NOT NULL,
@@ -715,7 +600,7 @@ CREATE TABLE `sx_pos_company_types` (
   `updated_at` timestamp NULL DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `sx_pos_company_types_slug_unique` (`slug`)
-) ENGINE=InnoDB AUTO_INCREMENT=4 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!50503 SET character_set_client = utf8mb4 */;
@@ -743,6 +628,53 @@ CREATE TABLE `sx_pos_customers` (
   KEY `sx_pos_customers_company_id_index` (`company_id`),
   KEY `customers_company_external_customer_index` (`company_id`,`external_customer_uuid`),
   CONSTRAINT `sx_pos_customers_user_id_foreign` FOREIGN KEY (`user_id`) REFERENCES `sx_pos_users` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!50503 SET character_set_client = utf8mb4 */;
+CREATE TABLE `sx_pos_expense_payables` (
+  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
+  `company_id` bigint unsigned NOT NULL,
+  `journal_entry_id` bigint unsigned NOT NULL,
+  `branch_id` bigint unsigned NOT NULL,
+  `supplier_id` bigint unsigned NOT NULL,
+  `amount` decimal(12,2) NOT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `sx_pos_expense_payables_journal_entry_id_unique` (`journal_entry_id`),
+  KEY `sx_pos_expense_payables_branch_id_foreign` (`branch_id`),
+  KEY `sx_pos_expense_payables_supplier_id_foreign` (`supplier_id`),
+  KEY `sx_pos_expense_payables_company_id_index` (`company_id`),
+  CONSTRAINT `sx_pos_expense_payables_branch_id_foreign` FOREIGN KEY (`branch_id`) REFERENCES `sx_pos_branches` (`id`) ON DELETE RESTRICT,
+  CONSTRAINT `sx_pos_expense_payables_journal_entry_id_foreign` FOREIGN KEY (`journal_entry_id`) REFERENCES `sx_pos_journal_entries` (`id`) ON DELETE RESTRICT,
+  CONSTRAINT `sx_pos_expense_payables_supplier_id_foreign` FOREIGN KEY (`supplier_id`) REFERENCES `sx_pos_customers` (`id`) ON DELETE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!50503 SET character_set_client = utf8mb4 */;
+CREATE TABLE `sx_pos_expense_payments` (
+  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
+  `company_id` bigint unsigned NOT NULL,
+  `expense_payable_id` bigint unsigned NOT NULL,
+  `journal_entry_id` bigint unsigned NOT NULL,
+  `reversal_entry_id` bigint unsigned DEFAULT NULL,
+  `method` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `amount` decimal(12,2) NOT NULL,
+  `reference` varchar(100) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `paid_at` timestamp NOT NULL,
+  `voided_at` timestamp NULL DEFAULT NULL,
+  `void_reason` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `sx_pos_expense_payments_journal_entry_id_unique` (`journal_entry_id`),
+  UNIQUE KEY `sx_pos_expense_payments_reversal_entry_id_unique` (`reversal_entry_id`),
+  KEY `sx_pos_expense_payments_expense_payable_id_foreign` (`expense_payable_id`),
+  KEY `sx_pos_expense_payments_company_id_index` (`company_id`),
+  CONSTRAINT `sx_pos_expense_payments_expense_payable_id_foreign` FOREIGN KEY (`expense_payable_id`) REFERENCES `sx_pos_expense_payables` (`id`) ON DELETE RESTRICT,
+  CONSTRAINT `sx_pos_expense_payments_journal_entry_id_foreign` FOREIGN KEY (`journal_entry_id`) REFERENCES `sx_pos_journal_entries` (`id`) ON DELETE RESTRICT,
+  CONSTRAINT `sx_pos_expense_payments_reversal_entry_id_foreign` FOREIGN KEY (`reversal_entry_id`) REFERENCES `sx_pos_journal_entries` (`id`) ON DELETE RESTRICT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
@@ -941,58 +873,12 @@ CREATE TABLE `sx_pos_journal_entry_lines` (
 /*!40101 SET character_set_client = @saved_cs_client */;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!50503 SET character_set_client = utf8mb4 */;
-CREATE TABLE `sx_pos_medical_orders` (
-  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
-  `company_id` bigint unsigned NOT NULL,
-  `customer_id` bigint unsigned NOT NULL,
-  `clinical_record_id` bigint unsigned DEFAULT NULL,
-  `created_by_user_id` bigint unsigned DEFAULT NULL,
-  `ordered_at` datetime NOT NULL,
-  `status` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'draft',
-  `prescription_details` text COLLATE utf8mb4_unicode_ci NOT NULL,
-  `usage_instructions` text COLLATE utf8mb4_unicode_ci,
-  `observations` text COLLATE utf8mb4_unicode_ci,
-  `professional_name` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
-  `professional_license` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
-  `created_at` timestamp NULL DEFAULT NULL,
-  `updated_at` timestamp NULL DEFAULT NULL,
-  `av_sc_vl_od` varchar(40) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
-  `av_sc_vl_oi` varchar(40) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
-  `av_sc_vp_od` varchar(40) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
-  `av_sc_vp_oi` varchar(40) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
-  `sphere_od` varchar(40) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
-  `sphere_oi` varchar(40) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
-  `cylinder_od` varchar(40) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
-  `cylinder_oi` varchar(40) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
-  `axis_od` varchar(40) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
-  `axis_oi` varchar(40) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
-  `av_cc_vl_od` varchar(40) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
-  `av_cc_vl_oi` varchar(40) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
-  `add_od` varchar(40) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
-  `add_oi` varchar(40) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
-  `av_cc_vp_od` varchar(40) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
-  `av_cc_vp_oi` varchar(40) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
-  `pupillary_distance` varchar(40) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
-  `diagnosis` text COLLATE utf8mb4_unicode_ci,
-  `lens_type` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
-  PRIMARY KEY (`id`),
-  KEY `sx_pos_medical_orders_customer_id_foreign` (`customer_id`),
-  KEY `sx_pos_medical_orders_clinical_record_id_foreign` (`clinical_record_id`),
-  KEY `sx_pos_medical_orders_created_by_user_id_foreign` (`created_by_user_id`),
-  KEY `sx_pos_medical_orders_company_id_customer_id_status_index` (`company_id`,`customer_id`,`status`),
-  CONSTRAINT `sx_pos_medical_orders_clinical_record_id_foreign` FOREIGN KEY (`clinical_record_id`) REFERENCES `sx_pos_clinical_records` (`id`) ON DELETE SET NULL,
-  CONSTRAINT `sx_pos_medical_orders_created_by_user_id_foreign` FOREIGN KEY (`created_by_user_id`) REFERENCES `sx_pos_users` (`id`) ON DELETE SET NULL,
-  CONSTRAINT `sx_pos_medical_orders_customer_id_foreign` FOREIGN KEY (`customer_id`) REFERENCES `sx_pos_customers` (`id`) ON DELETE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-/*!40101 SET character_set_client = @saved_cs_client */;
-/*!40101 SET @saved_cs_client     = @@character_set_client */;
-/*!50503 SET character_set_client = utf8mb4 */;
 CREATE TABLE `sx_pos_migrations` (
   `id` int unsigned NOT NULL AUTO_INCREMENT,
   `migration` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
   `batch` int NOT NULL,
   PRIMARY KEY (`id`)
-) ENGINE=InnoDB AUTO_INCREMENT=71 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!50503 SET character_set_client = utf8mb4 */;
@@ -1014,43 +900,6 @@ CREATE TABLE `sx_pos_model_has_roles` (
   PRIMARY KEY (`role_id`,`model_id`,`model_type`),
   KEY `model_has_roles_model_id_model_type_index` (`model_id`,`model_type`),
   CONSTRAINT `sx_pos_model_has_roles_role_id_foreign` FOREIGN KEY (`role_id`) REFERENCES `sx_pos_roles` (`id`) ON DELETE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-/*!40101 SET character_set_client = @saved_cs_client */;
-/*!40101 SET @saved_cs_client     = @@character_set_client */;
-/*!50503 SET character_set_client = utf8mb4 */;
-CREATE TABLE `sx_pos_optometry_diagnoses` (
-  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
-  `code` varchar(12) COLLATE utf8mb4_unicode_ci NOT NULL,
-  `name` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
-  `category` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
-  `is_active` tinyint(1) NOT NULL DEFAULT '1',
-  `created_at` timestamp NULL DEFAULT NULL,
-  `updated_at` timestamp NULL DEFAULT NULL,
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `sx_pos_optometry_diagnoses_code_unique` (`code`),
-  KEY `sx_pos_optometry_diagnoses_is_active_code_index` (`is_active`,`code`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-/*!40101 SET character_set_client = @saved_cs_client */;
-/*!40101 SET @saved_cs_client     = @@character_set_client */;
-/*!50503 SET character_set_client = utf8mb4 */;
-CREATE TABLE `sx_pos_optometry_patient_profiles` (
-  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
-  `company_id` bigint unsigned NOT NULL,
-  `customer_id` bigint unsigned NOT NULL,
-  `birth_date` date DEFAULT NULL,
-  `gender` varchar(20) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
-  `occupation` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
-  `emergency_contact_name` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
-  `emergency_contact_phone` varchar(32) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
-  `allergies` text COLLATE utf8mb4_unicode_ci,
-  `systemic_history` text COLLATE utf8mb4_unicode_ci,
-  `ocular_history` text COLLATE utf8mb4_unicode_ci,
-  `created_at` timestamp NULL DEFAULT NULL,
-  `updated_at` timestamp NULL DEFAULT NULL,
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `sx_pos_optometry_patient_profiles_company_id_customer_id_unique` (`company_id`,`customer_id`),
-  KEY `sx_pos_optometry_patient_profiles_customer_id_foreign` (`customer_id`),
-  CONSTRAINT `sx_pos_optometry_patient_profiles_customer_id_foreign` FOREIGN KEY (`customer_id`) REFERENCES `sx_pos_customers` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
@@ -1096,7 +945,7 @@ CREATE TABLE `sx_pos_permissions` (
   `updated_at` timestamp NULL DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `sx_pos_permissions_name_guard_name_unique` (`name`,`guard_name`)
-) ENGINE=InnoDB AUTO_INCREMENT=7 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!50503 SET character_set_client = utf8mb4 */;
@@ -1296,6 +1145,7 @@ CREATE TABLE `sx_pos_purchases` (
   `notes` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
+  `tax_is_recoverable` tinyint(1) DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `sx_pos_purchases_branch_id_purchase_number_unique` (`branch_id`,`purchase_number`),
   KEY `sx_pos_purchases_user_id_foreign` (`user_id`),
@@ -1304,117 +1154,6 @@ CREATE TABLE `sx_pos_purchases` (
   KEY `sx_pos_purchases_company_id_branch_id_purchased_at_index` (`company_id`,`branch_id`,`purchased_at`),
   CONSTRAINT `sx_pos_purchases_branch_id_foreign` FOREIGN KEY (`branch_id`) REFERENCES `sx_pos_branches` (`id`) ON DELETE CASCADE,
   CONSTRAINT `sx_pos_purchases_user_id_foreign` FOREIGN KEY (`user_id`) REFERENCES `sx_pos_users` (`id`) ON DELETE RESTRICT
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-/*!40101 SET character_set_client = @saved_cs_client */;
-/*!40101 SET @saved_cs_client     = @@character_set_client */;
-/*!50503 SET character_set_client = utf8mb4 */;
-CREATE TABLE `sx_pos_restaurant_order_item_selections` (
-  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
-  `company_id` bigint unsigned DEFAULT NULL,
-  `restaurant_order_item_id` bigint unsigned NOT NULL,
-  `product_modifier_group_id` bigint unsigned DEFAULT NULL,
-  `product_modifier_option_id` bigint unsigned DEFAULT NULL,
-  `product_id` bigint unsigned DEFAULT NULL,
-  `group_name` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
-  `option_label` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
-  `selection_action` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'include',
-  `price_delta` decimal(12,2) NOT NULL DEFAULT '0.00',
-  `inventory_quantity` decimal(12,3) NOT NULL DEFAULT '0.000',
-  `inventory_unit` varchar(32) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
-  `inventory_unit_factor` decimal(12,6) NOT NULL DEFAULT '1.000000',
-  `stock_quantity` decimal(12,6) NOT NULL DEFAULT '0.000000',
-  `created_at` timestamp NULL DEFAULT NULL,
-  `updated_at` timestamp NULL DEFAULT NULL,
-  PRIMARY KEY (`id`),
-  KEY `sx_pos_rois_item_fk` (`restaurant_order_item_id`),
-  KEY `sx_pos_rois_group_fk` (`product_modifier_group_id`),
-  KEY `sx_pos_rois_option_fk` (`product_modifier_option_id`),
-  KEY `sx_pos_rois_product_fk` (`product_id`),
-  KEY `rois_company_item_idx` (`company_id`,`restaurant_order_item_id`),
-  CONSTRAINT `sx_pos_rois_group_fk` FOREIGN KEY (`product_modifier_group_id`) REFERENCES `sx_pos_product_modifier_groups` (`id`) ON DELETE SET NULL,
-  CONSTRAINT `sx_pos_rois_item_fk` FOREIGN KEY (`restaurant_order_item_id`) REFERENCES `sx_pos_restaurant_order_items` (`id`) ON DELETE CASCADE,
-  CONSTRAINT `sx_pos_rois_option_fk` FOREIGN KEY (`product_modifier_option_id`) REFERENCES `sx_pos_product_modifier_options` (`id`) ON DELETE SET NULL,
-  CONSTRAINT `sx_pos_rois_product_fk` FOREIGN KEY (`product_id`) REFERENCES `sx_pos_products` (`id`) ON DELETE SET NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-/*!40101 SET character_set_client = @saved_cs_client */;
-/*!40101 SET @saved_cs_client     = @@character_set_client */;
-/*!50503 SET character_set_client = utf8mb4 */;
-CREATE TABLE `sx_pos_restaurant_order_items` (
-  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
-  `company_id` bigint unsigned DEFAULT NULL,
-  `restaurant_order_id` bigint unsigned NOT NULL,
-  `product_id` bigint unsigned NOT NULL,
-  `quantity` decimal(12,3) NOT NULL,
-  `unit_price` decimal(12,2) NOT NULL,
-  `subtotal` decimal(12,2) NOT NULL DEFAULT '0.00',
-  `notes` text COLLATE utf8mb4_unicode_ci,
-  `kitchen_status` varchar(30) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'pending',
-  `created_at` timestamp NULL DEFAULT NULL,
-  `updated_at` timestamp NULL DEFAULT NULL,
-  PRIMARY KEY (`id`),
-  KEY `sx_pos_restaurant_order_items_restaurant_order_id_foreign` (`restaurant_order_id`),
-  KEY `sx_pos_restaurant_order_items_product_id_foreign` (`product_id`),
-  KEY `roi_company_order_idx` (`company_id`,`restaurant_order_id`),
-  KEY `roi_company_kitchen_idx` (`company_id`,`kitchen_status`),
-  CONSTRAINT `sx_pos_restaurant_order_items_product_id_foreign` FOREIGN KEY (`product_id`) REFERENCES `sx_pos_products` (`id`) ON DELETE RESTRICT,
-  CONSTRAINT `sx_pos_restaurant_order_items_restaurant_order_id_foreign` FOREIGN KEY (`restaurant_order_id`) REFERENCES `sx_pos_restaurant_orders` (`id`) ON DELETE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-/*!40101 SET character_set_client = @saved_cs_client */;
-/*!40101 SET @saved_cs_client     = @@character_set_client */;
-/*!50503 SET character_set_client = utf8mb4 */;
-CREATE TABLE `sx_pos_restaurant_orders` (
-  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
-  `company_id` bigint unsigned DEFAULT NULL,
-  `branch_id` bigint unsigned NOT NULL,
-  `restaurant_table_id` bigint unsigned DEFAULT NULL,
-  `user_id` bigint unsigned NOT NULL,
-  `customer_id` bigint unsigned DEFAULT NULL,
-  `sale_id` bigint unsigned DEFAULT NULL,
-  `order_number` bigint unsigned NOT NULL,
-  `order_type` varchar(30) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'dine_in',
-  `status` varchar(30) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'open',
-  `subtotal` decimal(12,2) NOT NULL DEFAULT '0.00',
-  `tax` decimal(12,2) NOT NULL DEFAULT '0.00',
-  `discount` decimal(12,2) NOT NULL DEFAULT '0.00',
-  `total` decimal(12,2) NOT NULL DEFAULT '0.00',
-  `notes` text COLLATE utf8mb4_unicode_ci,
-  `opened_at` timestamp NULL DEFAULT NULL,
-  `closed_at` timestamp NULL DEFAULT NULL,
-  `created_at` timestamp NULL DEFAULT NULL,
-  `updated_at` timestamp NULL DEFAULT NULL,
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `ro_branch_number_unique` (`branch_id`,`order_number`),
-  KEY `sx_pos_restaurant_orders_restaurant_table_id_foreign` (`restaurant_table_id`),
-  KEY `sx_pos_restaurant_orders_user_id_foreign` (`user_id`),
-  KEY `sx_pos_restaurant_orders_customer_id_foreign` (`customer_id`),
-  KEY `sx_pos_restaurant_orders_sale_id_foreign` (`sale_id`),
-  KEY `ro_company_branch_status_idx` (`company_id`,`branch_id`,`status`),
-  KEY `ro_company_sale_idx` (`company_id`,`sale_id`),
-  CONSTRAINT `sx_pos_restaurant_orders_branch_id_foreign` FOREIGN KEY (`branch_id`) REFERENCES `sx_pos_branches` (`id`) ON DELETE CASCADE,
-  CONSTRAINT `sx_pos_restaurant_orders_customer_id_foreign` FOREIGN KEY (`customer_id`) REFERENCES `sx_pos_customers` (`id`) ON DELETE SET NULL,
-  CONSTRAINT `sx_pos_restaurant_orders_restaurant_table_id_foreign` FOREIGN KEY (`restaurant_table_id`) REFERENCES `sx_pos_restaurant_tables` (`id`) ON DELETE SET NULL,
-  CONSTRAINT `sx_pos_restaurant_orders_sale_id_foreign` FOREIGN KEY (`sale_id`) REFERENCES `sx_pos_sales` (`id`) ON DELETE SET NULL,
-  CONSTRAINT `sx_pos_restaurant_orders_user_id_foreign` FOREIGN KEY (`user_id`) REFERENCES `sx_pos_users` (`id`) ON DELETE RESTRICT
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-/*!40101 SET character_set_client = @saved_cs_client */;
-/*!40101 SET @saved_cs_client     = @@character_set_client */;
-/*!50503 SET character_set_client = utf8mb4 */;
-CREATE TABLE `sx_pos_restaurant_tables` (
-  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
-  `company_id` bigint unsigned DEFAULT NULL,
-  `branch_id` bigint unsigned NOT NULL,
-  `name` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
-  `number` varchar(50) COLLATE utf8mb4_unicode_ci NOT NULL,
-  `capacity` int unsigned NOT NULL DEFAULT '1',
-  `status` varchar(30) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'available',
-  `location` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
-  `is_active` tinyint(1) NOT NULL DEFAULT '1',
-  `created_at` timestamp NULL DEFAULT NULL,
-  `updated_at` timestamp NULL DEFAULT NULL,
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `rt_branch_number_unique` (`branch_id`,`number`),
-  KEY `rt_company_branch_status_idx` (`company_id`,`branch_id`,`status`),
-  CONSTRAINT `sx_pos_restaurant_tables_branch_id_foreign` FOREIGN KEY (`branch_id`) REFERENCES `sx_pos_branches` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
@@ -1452,6 +1191,7 @@ CREATE TABLE `sx_pos_returns` (
   `status` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'completed',
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
+  `credit_amount` decimal(12,2) NOT NULL DEFAULT '0.00',
   PRIMARY KEY (`id`),
   KEY `sx_pos_returns_sale_id_foreign` (`sale_id`),
   KEY `sx_pos_returns_user_id_foreign` (`user_id`),
@@ -1485,7 +1225,7 @@ CREATE TABLE `sx_pos_roles` (
   `company_id` bigint unsigned NOT NULL DEFAULT '0',
   PRIMARY KEY (`id`),
   UNIQUE KEY `roles_company_name_guard_unique` (`company_id`,`name`,`guard_name`)
-) ENGINE=InnoDB AUTO_INCREMENT=2 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!50503 SET character_set_client = utf8mb4 */;
@@ -1543,7 +1283,6 @@ CREATE TABLE `sx_pos_sales` (
   `branch_id` bigint unsigned NOT NULL,
   `user_id` bigint unsigned NOT NULL,
   `customer_id` bigint unsigned DEFAULT NULL,
-  `medical_order_id` bigint unsigned DEFAULT NULL,
   `cash_register_session_id` bigint unsigned DEFAULT NULL,
   `sale_number` bigint unsigned NOT NULL,
   `status` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'paid',
@@ -1567,9 +1306,9 @@ CREATE TABLE `sx_pos_sales` (
   `accounted_by_user_id` bigint unsigned DEFAULT NULL,
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
+  `return_credit_total` decimal(12,2) NOT NULL DEFAULT '0.00',
   PRIMARY KEY (`id`),
   UNIQUE KEY `sx_pos_sales_branch_id_sale_number_unique` (`branch_id`,`sale_number`),
-  UNIQUE KEY `sx_pos_sales_medical_order_id_unique` (`medical_order_id`),
   UNIQUE KEY `sx_pos_sales_external_order_uuid_unique` (`external_order_uuid`),
   KEY `sx_pos_sales_user_id_foreign` (`user_id`),
   KEY `sx_pos_sales_customer_id_foreign` (`customer_id`),
@@ -1587,7 +1326,6 @@ CREATE TABLE `sx_pos_sales` (
   CONSTRAINT `sx_pos_sales_cash_register_session_id_foreign` FOREIGN KEY (`cash_register_session_id`) REFERENCES `sx_pos_cash_register_sessions` (`id`) ON DELETE SET NULL,
   CONSTRAINT `sx_pos_sales_customer_id_foreign` FOREIGN KEY (`customer_id`) REFERENCES `sx_pos_customers` (`id`) ON DELETE SET NULL,
   CONSTRAINT `sx_pos_sales_invoiced_by_user_id_foreign` FOREIGN KEY (`invoiced_by_user_id`) REFERENCES `sx_pos_users` (`id`) ON DELETE SET NULL,
-  CONSTRAINT `sx_pos_sales_medical_order_id_foreign` FOREIGN KEY (`medical_order_id`) REFERENCES `sx_pos_medical_orders` (`id`) ON DELETE SET NULL,
   CONSTRAINT `sx_pos_sales_user_id_foreign` FOREIGN KEY (`user_id`) REFERENCES `sx_pos_users` (`id`) ON DELETE RESTRICT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;

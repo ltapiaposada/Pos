@@ -53,22 +53,4 @@ class AdministrativeAccessTest extends TestCase
             ->update(['status' => 'suspended']);
         $this->assertFalse($access->canUseStorefront($tenant));
     }
-
-    public function test_storefront_accepts_an_optic_plan_as_the_pos_capability(): void
-    {
-        $tenant = AdministrativeTenant::create([
-            'tenant_uuid' => '018f0a50-7ec4-7e72-b7d1-0c4f2a8f4f1e',
-            'name' => 'Óptica con tienda',
-            'status' => 'active',
-        ]);
-        $this->grantStorefrontAccess($tenant);
-
-        $optic = \App\Models\AdministrativePlatformService::forceCreate(['slug' => 'optic', 'name' => 'Óptica']);
-        AdministrativeSubscription::query()
-            ->where('company_id', $tenant->id)
-            ->whereHas('service', fn ($query) => $query->where('slug', 'pos'))
-            ->update(['platform_service_id' => $optic->id]);
-
-        $this->assertTrue(app(AdministrativeAccessService::class)->canUseStorefront($tenant));
-    }
 }

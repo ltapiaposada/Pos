@@ -18,13 +18,6 @@
 - Multiples usuarios
 - Ecommerce de pedidos web con validacion manual
 
-### Plan Restaurante
-- Todo lo del Plan Comercio Plus
-- Menu web
-- Pedidos delivery/takeaway
-- Cocina
-- Flujo restaurante
-
 ## Implementacion
 Cada venta debe aclarar si incluye:
 - instalacion

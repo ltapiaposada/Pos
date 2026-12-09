@@ -28,15 +28,12 @@ class Sale extends Model
 
     public const SOURCE_ECOMMERCE = 'ecommerce';
 
-    public const SOURCE_RESTAURANT = 'restaurant';
-
     protected $fillable = [
         'company_id',
         'external_order_uuid',
         'branch_id',
         'user_id',
         'customer_id',
-        'medical_order_id',
         'cash_register_session_id',
         'sale_number',
         'status',
@@ -79,7 +76,7 @@ class Sale extends Model
     public function scopeRecordedInvoices(Builder $query): Builder
     {
         return $query->where(function (Builder $invoice): void {
-            $invoice->whereIn('order_source', [self::SOURCE_POS, self::SOURCE_RESTAURANT])
+            $invoice->whereIn('order_source', [self::SOURCE_POS])
                 ->orWhereNotNull('invoiced_at');
         });
     }
@@ -107,11 +104,6 @@ class Sale extends Model
     public function items()
     {
         return $this->hasMany(SaleItem::class);
-    }
-
-    public function medicalOrder()
-    {
-        return $this->belongsTo(MedicalOrder::class);
     }
 
     public function payments()
@@ -185,16 +177,6 @@ class Sale extends Model
     public function returns()
     {
         return $this->hasMany(ReturnModel::class);
-    }
-
-    public function restaurantOrder()
-    {
-        return $this->hasOne(RestaurantOrder::class);
-    }
-
-    public function appointments()
-    {
-        return $this->hasMany(Appointment::class);
     }
 
     public function invoicedBy()

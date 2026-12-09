@@ -11,10 +11,6 @@ class CompanyContext
 {
     public const SERVICE_POS = 'pos';
 
-    public const SERVICE_RESTAURANT = 'restaurant';
-
-    public const SERVICE_OPTIC = 'optic';
-
     public static function user()
     {
         return Auth::user();
@@ -124,27 +120,14 @@ class CompanyContext
         return mb_strtolower(trim($service));
     }
 
-    public static function isRestaurantService(?Company $company = null): bool
-    {
-        return static::activeService($company) === static::SERVICE_RESTAURANT;
-    }
-
     public static function isPosService(?Company $company = null): bool
     {
         return static::activeService($company) === static::SERVICE_POS;
     }
 
-    public static function isOpticService(?Company $company = null): bool
-    {
-        return static::activeService($company) === static::SERVICE_OPTIC;
-    }
-
     public static function supportsClassicPos(?Company $company = null): bool
     {
-        return in_array(static::activeService($company), [
-            static::SERVICE_POS,
-            static::SERVICE_OPTIC,
-        ], true);
+        return static::activeService($company) === static::SERVICE_POS;
     }
 
     public static function companyIdForScopedReads(): ?int

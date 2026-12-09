@@ -64,8 +64,6 @@ final class SpanishLabel
         return match ($service) {
             'pos' => 'POS',
             'ecommerce' => 'E-commerce',
-            'restaurant' => 'Restaurante',
-            'optic' => 'Óptica',
             default => self::fallback($service),
         };
     }

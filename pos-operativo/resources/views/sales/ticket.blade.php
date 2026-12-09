@@ -97,11 +97,6 @@
             <div class="center">
                 Gracias por su compra
             </div>
-            @if ($sale->medicalOrder)
-                <div class="center" style="margin-top: 8px;">
-                    Orden medica #{{ $sale->medicalOrder->id }}
-                </div>
-            @endif
             <div class="center no-print" style="margin-top: 10px;">
                 <button class="print-btn" onclick="window.print()">Imprimir</button>
             </div>

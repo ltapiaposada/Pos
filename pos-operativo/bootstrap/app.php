@@ -34,8 +34,6 @@ return Application::configure(basePath: dirname(__DIR__))
             'system.admin' => \App\Http\Middleware\EnsureSystemAdmin::class,
             'active.subscription' => \App\Http\Middleware\EnsureActiveSubscription::class,
             'pos.company' => \App\Http\Middleware\EnsurePosCompany::class,
-            'optic.company' => \App\Http\Middleware\EnsureOpticCompany::class,
-            'restaurant.company' => \App\Http\Middleware\EnsureRestaurantCompany::class,
             'ecommerce.access' => \App\Http\Middleware\EnsureEcommerceAccess::class,
             'internal.service' => \App\Http\Middleware\EnsureInternalService::class,
         ]);

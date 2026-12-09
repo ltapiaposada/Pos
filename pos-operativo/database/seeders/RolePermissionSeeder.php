@@ -30,13 +30,6 @@ class RolePermissionSeeder extends Seeder
             'manage_purchases',
             'manage_accounting',
             'manage_ecommerce_orders',
-            'manage_appointments',
-            'manage_restaurant',
-            'manage_restaurant_kitchen',
-            'manage_optometry_patients',
-            'manage_optometry_records',
-            'manage_optometry_orders',
-            'view_barber_reports',
         ];
 
         foreach ($permissions as $permission) {
@@ -47,7 +40,6 @@ class RolePermissionSeeder extends Seeder
         $supervisor = Role::firstOrCreate(['name' => 'supervisor']);
         $cashier = Role::firstOrCreate(['name' => 'cashier']);
         $customer = Role::firstOrCreate(['name' => 'customer']);
-        $barber = Role::firstOrCreate(['name' => 'barbero']);
 
         $admin->syncPermissions($permissions);
         $supervisor->syncPermissions([
@@ -68,12 +60,6 @@ class RolePermissionSeeder extends Seeder
             'manage_purchases',
             'manage_accounting',
             'manage_ecommerce_orders',
-            'manage_appointments',
-            'manage_restaurant',
-            'manage_restaurant_kitchen',
-            'manage_optometry_patients',
-            'manage_optometry_records',
-            'manage_optometry_orders',
         ]);
         $cashier->syncPermissions([
             'open_cash_register',
@@ -81,17 +67,7 @@ class RolePermissionSeeder extends Seeder
             'record_cash_movement',
             'create_sale',
             'apply_discount',
-            'manage_restaurant',
-            'manage_restaurant_kitchen',
-            'manage_optometry_orders',
         ]);
         $customer->syncPermissions([]);
-        $barber->syncPermissions([
-            'manage_appointments',
-            'create_sale',
-            'view_barber_reports',
-            'open_cash_register',
-            'close_cash_register',
-        ]);
     }
 }

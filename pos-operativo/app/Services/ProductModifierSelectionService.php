@@ -4,13 +4,16 @@ namespace App\Services;
 
 use App\Models\Product;
 use App\Models\ProductModifierGroup;
-use App\Models\RestaurantOrderItemSelection;
 use App\Support\UnitConverter;
 use Illuminate\Support\Collection;
 use Illuminate\Validation\ValidationException;
 
 class ProductModifierSelectionService
 {
+    public const ACTION_INCLUDE = 'include';
+
+    public const ACTION_REMOVE = 'remove';
+
     public function normalizeForProduct(Product $product, Collection $submittedSelections): array
     {
         if ($submittedSelections->isEmpty() && $product->modifierGroups->isEmpty()) {
@@ -33,9 +36,9 @@ class ProductModifierSelectionService
                     ]);
                 }
 
-                $action = $selection['action'] ?? RestaurantOrderItemSelection::ACTION_INCLUDE;
+                $action = $selection['action'] ?? self::ACTION_INCLUDE;
                 if ($group->selection_type === ProductModifierGroup::TYPE_REMOVE) {
-                    $action = RestaurantOrderItemSelection::ACTION_REMOVE;
+                    $action = self::ACTION_REMOVE;
                 }
 
                 $inventoryUnit = $option->inventory_unit ?: $option->product?->unit;
@@ -53,7 +56,7 @@ class ProductModifierSelectionService
                     'group_name' => $group->name,
                     'option_label' => $option->label,
                     'selection_action' => $action,
-                    'price_delta' => $action === RestaurantOrderItemSelection::ACTION_INCLUDE ? (float) $option->price_delta : 0,
+                    'price_delta' => $action === self::ACTION_INCLUDE ? (float) $option->price_delta : 0,
                     'inventory_quantity' => (float) ($option->inventory_quantity ?? 0),
                     'inventory_unit' => $inventoryUnit,
                     'inventory_unit_factor' => $factor,
@@ -138,7 +141,7 @@ class ProductModifierSelectionService
                     $submittedSelections->push([
                         'group_id' => (int) $groupId,
                         'option_id' => (int) $optionId,
-                        'action' => RestaurantOrderItemSelection::ACTION_INCLUDE,
+                        'action' => self::ACTION_INCLUDE,
                     ]);
                 }
 
@@ -152,7 +155,7 @@ class ProductModifierSelectionService
             $submittedSelections->push([
                 'group_id' => (int) $groupId,
                 'option_id' => (int) $value,
-                'action' => RestaurantOrderItemSelection::ACTION_INCLUDE,
+                'action' => self::ACTION_INCLUDE,
             ]);
         }
 
@@ -173,7 +176,7 @@ class ProductModifierSelectionService
                     ->map(function (array $selection) {
                         $label = (string) ($selection['option_label'] ?? '');
 
-                        return ($selection['selection_action'] ?? RestaurantOrderItemSelection::ACTION_INCLUDE) === RestaurantOrderItemSelection::ACTION_REMOVE
+                        return ($selection['selection_action'] ?? self::ACTION_INCLUDE) === self::ACTION_REMOVE
                             ? 'Sin '.$label
                             : $label;
                     })

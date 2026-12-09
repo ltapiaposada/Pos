@@ -180,7 +180,7 @@ class TenantController extends Controller
             ->where('payment_status', 'paid')
             ->whereDate('starts_at', '<=', now()->toDateString())
             ->where(fn ($query) => $query->whereNull('ends_at')->orWhereDate('ends_at', '>=', now()->toDateString()))
-            ->whereHas('service', fn ($query) => $query->where(fn ($services) => $services->forPos()->orWhere('slug', 'restaurant')))
+            ->whereHas('service', fn ($query) => $query->forPos())
             ->exists();
     }
 }

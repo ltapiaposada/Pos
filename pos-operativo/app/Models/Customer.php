@@ -4,7 +4,6 @@ namespace App\Models;
 
 use App\Models\Concerns\BelongsToCompany;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Facades\Schema;
@@ -65,56 +64,5 @@ class Customer extends Model
     public function sales()
     {
         return $this->hasMany(Sale::class);
-    }
-
-    public function scopeAppointmentClients(Builder $query): Builder
-    {
-        return $query->where('is_active', true)
-            ->whereIn('contact_type', [self::TYPE_PERSON, self::TYPE_COMPANY]);
-    }
-
-    public function optometryProfile()
-    {
-        return $this->hasOne(OptometryPatientProfile::class);
-    }
-
-    /** Clientes personales que pueden atenderse como pacientes de optometría. */
-    public function scopeOptometryPatients(Builder $query): Builder
-    {
-        return $query
-            ->where('is_active', true)
-            ->where('contact_type', self::TYPE_PERSON)
-            ->where(function (Builder $query) {
-                $query->whereHas('optometryProfile')
-                    ->orWhereNotNull('external_customer_uuid');
-            });
-    }
-
-    public function canBeOptometryPatient(): bool
-    {
-        return $this->contact_type === self::TYPE_PERSON
-            && ($this->external_customer_uuid !== null || $this->optometryProfile()->exists());
-    }
-
-    public function ensureOptometryProfile(): OptometryPatientProfile
-    {
-        return $this->optometryProfile()->firstOrCreate([
-            'company_id' => $this->company_id,
-        ]);
-    }
-
-    public function clinicalRecords()
-    {
-        return $this->hasMany(ClinicalRecord::class);
-    }
-
-    public function medicalOrders()
-    {
-        return $this->hasMany(MedicalOrder::class);
-    }
-
-    public function appointments()
-    {
-        return $this->hasMany(Appointment::class);
     }
 }

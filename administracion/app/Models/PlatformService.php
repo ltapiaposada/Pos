@@ -11,9 +11,9 @@ class PlatformService extends Model
 
     protected $fillable = ['slug', 'name', 'is_active', 'pos_profile'];
 
-    public const BASE_SERVICES = ['pos', 'optic', 'ecommerce'];
+    public const BASE_SERVICES = ['pos', 'ecommerce'];
 
-    public const POS_PROFILES = ['pos' => 'Barbería / POS', 'optic' => 'Óptica'];
+    public const POS_PROFILES = ['pos' => 'POS'];
 
     public function scopeForPos(Builder $query): Builder
     {

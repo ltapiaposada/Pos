@@ -11,7 +11,7 @@ use Tests\TestCase;
 
 class IncludedEcommerceAccessTest extends TestCase
 {
-    public function test_ecommerce_access_uses_the_paid_optic_plan_and_both_entitlements(): void
+    public function test_ecommerce_access_uses_the_paid_pos_plan_and_both_entitlements(): void
     {
         config(['database.connections.administracion' => ['driver' => 'sqlite', 'database' => ':memory:']]);
         DB::purge('administracion');
@@ -40,7 +40,7 @@ class IncludedEcommerceAccessTest extends TestCase
 
         $db = DB::connection('administracion');
         $company = (new Company)->forceFill(['id' => 55, 'status' => Company::STATUS_ACTIVE]);
-        $db->table('platform_services')->insert(['id' => 1, 'slug' => 'optic']);
+        $db->table('platform_services')->insert(['id' => 1, 'slug' => 'pos']);
         $db->table('subscriptions')->insert([
             'company_id' => $company->id,
             'platform_service_id' => 1,

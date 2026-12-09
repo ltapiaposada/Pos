@@ -231,7 +231,6 @@ class ProductController extends Controller
             'sale_items',
             'purchase_items',
             'return_items',
-            'restaurant_order_items',
         ])->contains(fn (string $table): bool => DB::table($table)->where('product_id', $product->id)->exists());
         $isUsedAsComponent = DB::table('product_kit_items')
             ->where('component_product_id', $product->id)

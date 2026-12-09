@@ -5,22 +5,18 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\Company;
 use App\Models\Customer;
-use App\Models\Appointment;
-use App\Models\Product;
 use App\Models\Sale;
 use App\Models\User;
 use App\Services\EcommerceEventPublisher;
 use App\Services\EcommerceOrderService;
 use App\Services\SubscriptionAccessService;
-use App\Services\AppointmentAvailabilityService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\ValidationException;
 
 class InternalOrderController extends Controller
 {
-    public function store(Request $request, EcommerceOrderService $orders, EcommerceEventPublisher $events, AppointmentAvailabilityService $availability): JsonResponse
+    public function store(Request $request, EcommerceOrderService $orders, EcommerceEventPublisher $events): JsonResponse
     {
         $data = $request->validate([
             'external_order_uuid' => ['required', 'uuid'],
@@ -34,7 +30,6 @@ class InternalOrderController extends Controller
             'items' => ['required', 'array', 'min:1'],
             'items.*.product_id' => ['required', 'integer'],
             'items.*.quantity' => ['required', 'numeric', 'gt:0'],
-            'items.*.appointment_at' => ['nullable', 'date', 'after:now'],
             'payment_method' => ['nullable', 'string', 'max:30'],
             'payment_reference' => ['nullable', 'string', 'max:100'],
             'delivery_address' => ['nullable', 'string', 'max:255'],
@@ -54,7 +49,7 @@ class InternalOrderController extends Controller
         $request->attributes->set('public_company_id', $company->id);
         $request->attributes->set('public_company', $company);
 
-        $sale = DB::transaction(function () use ($data, $company, $orders, $availability): Sale {
+        $sale = DB::transaction(function () use ($data, $company, $orders): Sale {
             $customer = Customer::withoutGlobalScopes()->firstOrCreate(
                 ['company_id' => $company->id, 'external_customer_uuid' => $data['customer']['external_customer_uuid']],
                 [
@@ -87,38 +82,6 @@ class InternalOrderController extends Controller
                 expectedTotalBeforeCoupon: isset($data['expected_total_before_coupon']) ? (float) $data['expected_total_before_coupon'] : null,
                 expectedCurrency: $data['expected_currency'] ?? null,
             );
-
-            foreach ($data['items'] as $item) {
-                if (empty($item['appointment_at'])) {
-                    continue;
-                }
-
-                $product = Product::withoutGlobalScopes()
-                    ->where('company_id', $company->id)
-                    ->find($item['product_id']);
-                if (! $product || $product->product_type !== Product::TYPE_SERVICE) {
-                    throw ValidationException::withMessages(['items' => 'Solo los servicios pueden reservarse como cita.']);
-                }
-                if ((float) $item['quantity'] !== 1.0) {
-                    throw ValidationException::withMessages(['items' => 'Cada cita debe corresponder a un solo servicio.']);
-                }
-                if (! $availability->isAvailable($company->id, $item['appointment_at'])) {
-                    throw ValidationException::withMessages(['items' => 'Ese horario ya no está disponible. Selecciona otro horario.']);
-                }
-
-                Appointment::withoutGlobalScopes()->create([
-                    'company_id' => $company->id,
-                    'branch_id' => $sale->branch_id,
-                    'customer_id' => $customer->id,
-                    'product_id' => $product->id,
-                    'sale_id' => $sale->id,
-                    'scheduled_at' => $item['appointment_at'],
-                    'duration_minutes' => $availability->slotMinutes($company->id, $item['appointment_at']),
-                    'status' => Appointment::STATUS_PENDING,
-                    'source' => 'ecommerce',
-                    'notes' => $data['customer_note'] ?? null,
-                ]);
-            }
 
             return $sale;
         });

@@ -12,7 +12,7 @@ return [
             'secondary' => '#EEF2FF',
             'accent' => '#E0E7FF',
         ],
-        'barberia' => [
+        'azul' => [
             'name' => 'Azul sastre',
             'description' => 'Azul principal con celestes suaves de apoyo.',
             'primary' => '#2563EB',

@@ -57,8 +57,7 @@ class ImportPosSubscriptions extends Command
                 ]
             );
 
-            // Restaurante y óptica son módulos del POS operativo: su licencia
-            // habilita el acceso al POS, sin exponerlos como tiendas públicas.
+            // La licencia importada habilita el acceso al POS.
             Entitlement::firstOrCreate(
                 ['company_id' => $tenant->id, 'service' => 'pos'],
                 ['status' => 'enabled']
@@ -88,8 +87,6 @@ class ImportPosSubscriptions extends Command
     private function serviceSlug(string $legacyPlan): string
     {
         return match ($legacyPlan) {
-            'restaurant' => 'restaurant',
-            'optic' => 'optic',
             default => 'pos',
         };
     }
@@ -97,8 +94,6 @@ class ImportPosSubscriptions extends Command
     private function serviceName(string $service): string
     {
         return match ($service) {
-            'restaurant' => 'Restaurante',
-            'optic' => 'Óptica',
             default => 'POS operativo',
         };
     }

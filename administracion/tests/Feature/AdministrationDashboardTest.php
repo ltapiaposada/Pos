@@ -30,7 +30,7 @@ class AdministrationDashboardTest extends TestCase
     {
         $company = Tenant::create([
             'tenant_uuid' => '018f0a50-7ec4-7e72-b7d1-0c4f2a8f4f1c',
-            'name' => 'Barbería QA',
+            'name' => 'Comercio QA',
             'status' => 'active',
         ]);
         config(['integration.pos_url' => 'http://pos.test', 'integration.internal_token' => 'password-test-token']);
@@ -82,7 +82,7 @@ class AdministrationDashboardTest extends TestCase
         $this->assertSame('Ana Principal', $company->primary_admin_name);
         $this->assertSame('ana@visual.test', $company->primary_admin_email);
         $this->assertSame('ClaveSegura123', $company->primary_admin_password);
-        $this->assertDatabaseCount('entitlements', 3);
+        $this->assertDatabaseCount('entitlements', 2);
         $this->get(route('companies.edit', $company))->assertOk()->assertSee('Datos generales');
         $this->get(route('companies.activation', $company))->assertOk()->assertSee('Completa estos tres pasos en orden');
         $this->get(route('companies.applications', $company))->assertOk()->assertSee('Elige las aplicaciones');
@@ -185,7 +185,7 @@ class AdministrationDashboardTest extends TestCase
     {
         $this->get(route('companies.index'));
         $company = Tenant::create(['tenant_uuid' => (string) \Illuminate\Support\Str::uuid(), 'name' => 'Empresa con vigencia', 'status' => 'active']);
-        $plan = Plan::where('slug', 'barberia-mensual')->firstOrFail();
+        $plan = Plan::where('slug', 'pos-mensual')->firstOrFail();
 
         $this->post(route('companies.subscriptions.store', $company), [
             'plan_id' => $plan->id,
@@ -205,7 +205,7 @@ class AdministrationDashboardTest extends TestCase
     {
         $this->get(route('companies.index'));
         $company = Tenant::create(['tenant_uuid' => (string) \Illuminate\Support\Str::uuid(), 'name' => 'Empresa corregible', 'status' => 'active']);
-        $plan = Plan::where('slug', 'barberia-mensual')->firstOrFail();
+        $plan = Plan::where('slug', 'pos-mensual')->firstOrFail();
         $subscription = Subscription::create([
             'company_id' => $company->id,
             'platform_service_id' => $plan->platform_service_id,
@@ -233,7 +233,7 @@ class AdministrationDashboardTest extends TestCase
     {
         $this->get(route('companies.index'));
         $company = Tenant::create(['tenant_uuid' => (string) \Illuminate\Support\Str::uuid(), 'name' => 'Empresa lista para continuar', 'status' => 'active']);
-        $plan = Plan::where('slug', 'optica-mensual')->firstOrFail();
+        $plan = Plan::where('slug', 'pos-mensual')->firstOrFail();
         Subscription::create([
             'company_id' => $company->id,
             'platform_service_id' => $plan->platform_service_id,
@@ -252,7 +252,7 @@ class AdministrationDashboardTest extends TestCase
     {
         $this->get(route('companies.index'));
         $company = Tenant::create(['tenant_uuid' => (string) \Illuminate\Support\Str::uuid(), 'name' => 'Empresa pendiente', 'status' => 'active']);
-        $plan = Plan::where('slug', 'barberia-mensual')->firstOrFail();
+        $plan = Plan::where('slug', 'pos-mensual')->firstOrFail();
         $subscription = Subscription::create([
             'company_id' => $company->id,
             'platform_service_id' => $plan->platform_service_id,

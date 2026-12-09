@@ -10,7 +10,6 @@ use App\Models\Inventory;
 use App\Models\Product;
 use App\Models\ProductModifierGroup;
 use App\Models\ProductModifierOption;
-use App\Models\RestaurantOrder;
 use App\Models\Sale;
 use App\Models\Tax;
 use App\Models\User;
@@ -71,10 +70,10 @@ class EcommerceFlowTest extends TestCase
     public function test_customer_from_other_store_is_logged_out_and_redirected_to_current_storefront(): void
     {
         $otherType = CompanyType::query()->firstOrCreate(
-            ['slug' => 'restaurant'],
+            ['slug' => 'pos'],
             [
-                'name' => 'Restaurante',
-                'features' => ['ecommerce', 'restaurant'],
+                'name' => 'POS normal',
+                'features' => ['ecommerce', 'sales'],
                 'is_active' => true,
             ]
         );
@@ -108,30 +107,30 @@ class EcommerceFlowTest extends TestCase
 
     public function test_storefront_can_add_product_with_legacy_modifier_options_to_cart(): void
     {
-        $restaurantType = CompanyType::query()->firstOrCreate(
-            ['slug' => 'restaurant'],
+        $posType = CompanyType::query()->firstOrCreate(
+            ['slug' => 'pos'],
             [
-                'name' => 'Restaurante',
-                'features' => ['ecommerce', 'restaurant'],
+                'name' => 'POS normal',
+                'features' => ['ecommerce', 'sales'],
                 'is_active' => true,
             ]
         );
 
-        $restaurantCompany = Company::query()->create([
-            'name' => 'Restaurante Legacy',
-            'domain' => 'restaurant-legacy.test',
-            'company_type_id' => $restaurantType->id,
+        $legacyCompany = Company::query()->create([
+            'name' => 'Comercio Legacy',
+            'domain' => 'comercio-legacy.test',
+            'company_type_id' => $posType->id,
             'status' => Company::STATUS_ACTIVE,
         ]);
 
         $branch = Branch::query()->create([
-            'company_id' => $restaurantCompany->id,
+            'company_id' => $legacyCompany->id,
             'name' => 'Principal',
             'code' => 'MAIN',
         ]);
 
         $product = Product::query()->create([
-            'company_id' => $restaurantCompany->id,
+            'company_id' => $legacyCompany->id,
             'name' => 'Almuerzo corriente',
             'sku' => 'LEG-REST-001',
             'unit' => 'und',
@@ -150,7 +149,7 @@ class EcommerceFlowTest extends TestCase
         ]);
 
         $proteinGroup = ProductModifierGroup::query()->create([
-            'company_id' => $restaurantCompany->id,
+            'company_id' => $legacyCompany->id,
             'product_id' => $product->id,
             'name' => 'Proteina',
             'selection_type' => ProductModifierGroup::TYPE_SINGLE,
@@ -161,7 +160,7 @@ class EcommerceFlowTest extends TestCase
         ]);
 
         $cerdoOption = ProductModifierOption::query()->create([
-            'company_id' => $restaurantCompany->id,
+            'company_id' => $legacyCompany->id,
             'product_modifier_group_id' => $proteinGroup->id,
             'product_id' => null,
             'label' => 'Cerdo',
@@ -175,7 +174,7 @@ class EcommerceFlowTest extends TestCase
         ]);
 
         $removeGroup = ProductModifierGroup::query()->create([
-            'company_id' => $restaurantCompany->id,
+            'company_id' => $legacyCompany->id,
             'product_id' => $product->id,
             'name' => 'Quitar ingredientes',
             'selection_type' => ProductModifierGroup::TYPE_REMOVE,
@@ -186,7 +185,7 @@ class EcommerceFlowTest extends TestCase
         ]);
 
         $ensaladaOption = ProductModifierOption::query()->create([
-            'company_id' => $restaurantCompany->id,
+            'company_id' => $legacyCompany->id,
             'product_modifier_group_id' => $removeGroup->id,
             'product_id' => null,
             'label' => 'Ensalada',
@@ -199,7 +198,7 @@ class EcommerceFlowTest extends TestCase
             'display_order' => 1,
         ]);
 
-        $this->post('http://restaurant-legacy.test/carrito/items', [
+        $this->post('http://comercio-legacy.test/carrito/items', [
             'product_id' => $product->id,
             'quantity' => 1,
             'modifier_groups' => [
@@ -209,7 +208,7 @@ class EcommerceFlowTest extends TestCase
         ])
             ->assertRedirect();
 
-        $this->get('http://restaurant-legacy.test/carrito')
+        $this->get('http://comercio-legacy.test/carrito')
             ->assertOk()
             ->assertSee('Almuerzo corriente (Cerdo, Sin Ensalada)')
             ->assertSee('Proteina: Cerdo')
@@ -447,163 +446,4 @@ class EcommerceFlowTest extends TestCase
         $response->assertSee('name="product_id"', false);
     }
 
-    public function test_restaurant_storefront_creates_restaurant_order_and_keeps_inventory_until_sale(): void
-    {
-        $restaurantType = CompanyType::query()->firstOrCreate(
-            ['slug' => 'restaurant'],
-            [
-                'name' => 'Restaurante',
-                'features' => ['tables', 'orders', 'kitchen', 'menu'],
-                'is_active' => true,
-            ]
-        );
-
-        $restaurantCompany = Company::query()->create([
-            'name' => 'Restaurante Demo',
-            'domain' => 'restaurant.local',
-            'company_type_id' => $restaurantType->id,
-            'status' => Company::STATUS_ACTIVE,
-        ]);
-
-        $branch = Branch::query()->create([
-            'company_id' => $restaurantCompany->id,
-            'name' => 'Principal',
-            'code' => 'REST-001',
-        ]);
-
-        $tax = Tax::query()->create([
-            'company_id' => $restaurantCompany->id,
-            'name' => 'IVA',
-            'rate' => 0,
-            'is_active' => true,
-        ]);
-
-        $dish = Product::query()->create([
-            'company_id' => $restaurantCompany->id,
-            'name' => 'Almuerzo corriente',
-            'sku' => 'ALM-001',
-            'tax_id' => $tax->id,
-            'unit' => 'und',
-            'sale_price' => 20,
-            'cost_price' => 10,
-            'is_active' => true,
-            'is_visible_ecommerce' => true,
-        ]);
-
-        $protein = Product::query()->create([
-            'company_id' => $restaurantCompany->id,
-            'name' => 'Pechuga de pollo',
-            'sku' => 'PROT-001',
-            'tax_id' => $tax->id,
-            'unit' => 'kg',
-            'sale_price' => 0,
-            'cost_price' => 8,
-            'is_active' => true,
-            'is_visible_ecommerce' => false,
-        ]);
-
-        $group = ProductModifierGroup::query()->create([
-            'company_id' => $restaurantCompany->id,
-            'product_id' => $dish->id,
-            'name' => 'Proteina',
-            'selection_type' => ProductModifierGroup::TYPE_SINGLE,
-            'is_required' => true,
-            'min_select' => 1,
-            'max_select' => 1,
-            'display_order' => 1,
-        ]);
-
-        $option = ProductModifierOption::query()->create([
-            'company_id' => $restaurantCompany->id,
-            'product_modifier_group_id' => $group->id,
-            'product_id' => $protein->id,
-            'inventory_quantity' => 250,
-            'inventory_unit' => 'g',
-            'inventory_unit_factor' => 0.001,
-            'label' => 'Pechuga',
-            'price_delta' => 3,
-            'is_default' => true,
-            'is_active' => true,
-            'display_order' => 1,
-        ]);
-
-        Inventory::query()->create([
-            'branch_id' => $branch->id,
-            'product_id' => $dish->id,
-            'stock' => 10,
-            'min_stock' => 1,
-        ]);
-
-        Inventory::query()->create([
-            'branch_id' => $branch->id,
-            'product_id' => $protein->id,
-            'stock' => 1,
-            'min_stock' => 0,
-        ]);
-
-        $user = User::factory()->create([
-            'company_id' => $restaurantCompany->id,
-            'name' => 'Cliente Restaurante',
-            'email' => 'cliente@restaurant.local',
-            'password' => 'password',
-        ]);
-        $user->assignRole('customer');
-
-        Customer::query()->create([
-            'company_id' => $restaurantCompany->id,
-            'user_id' => $user->id,
-            'name' => $user->name,
-            'email' => $user->email,
-            'is_active' => true,
-        ]);
-
-        $this->actingAs($user)
-            ->post('http://restaurant.local/carrito/items', [
-                'product_id' => $dish->id,
-                'quantity' => 2,
-                'modifier_groups' => [
-                    $group->id => $option->id,
-                ],
-            ])
-            ->assertRedirect();
-
-        $this->actingAs($user)
-            ->get('http://restaurant.local/carrito')
-            ->assertOk()
-            ->assertSee('Almuerzo corriente (Pechuga)')
-            ->assertSee('Proteina: Pechuga')
-            ->assertSee('$46.00', false);
-
-        $response = $this->actingAs($user)
-            ->post('http://restaurant.local/checkout', [
-                'address' => 'Calle 123',
-                'phone' => '5551234',
-                'fulfillment_type' => 'delivery',
-                'payment_method' => 'contraentrega',
-                'payment_reference' => 'TRX-REST-001',
-                'customer_note' => 'Sin demoras',
-            ]);
-
-        $response->assertRedirect();
-
-        $order = RestaurantOrder::query()->first();
-        $this->assertNotNull($order);
-        $this->assertSame(RestaurantOrder::STATUS_OPEN, $order->status);
-        $this->assertSame(RestaurantOrder::TYPE_DELIVERY, $order->order_type);
-        $this->assertStringContainsString('Origen: Pedido web restaurante', (string) $order->notes);
-        $this->assertStringContainsString('Referencia de pago: TRX-REST-001', (string) $order->notes);
-        $this->assertSame(1, $order->items()->count());
-        $this->assertDatabaseHas('restaurant_order_items', [
-            'restaurant_order_id' => $order->id,
-            'product_id' => $dish->id,
-            'unit_price' => 23,
-        ]);
-        $this->assertDatabaseHas('restaurant_order_item_selections', [
-            'restaurant_order_item_id' => $order->items()->first()->id,
-            'option_label' => 'Pechuga',
-        ]);
-        $this->assertSame(10.0, (float) Inventory::query()->where('product_id', $dish->id)->value('stock'));
-        $this->assertSame(1.0, (float) Inventory::query()->where('product_id', $protein->id)->value('stock'));
-        $this->assertNull(Sale::query()->first());
-    }
 }

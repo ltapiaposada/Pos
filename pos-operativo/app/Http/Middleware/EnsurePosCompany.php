@@ -18,7 +18,7 @@ class EnsurePosCompany
         }
 
         if (! CompanyContext::supportsClassicPos($user->company)) {
-            abort(403, 'Este modulo solo esta disponible cuando el servicio activo es POS u Optica.');
+            abort(403, 'Este modulo solo esta disponible cuando el servicio activo es POS.');
         }
 
         return $next($request);

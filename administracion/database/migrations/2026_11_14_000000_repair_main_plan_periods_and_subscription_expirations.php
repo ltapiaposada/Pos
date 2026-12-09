@@ -9,7 +9,7 @@ return new class extends Migration
     public function up(): void
     {
         DB::table('plans')
-            ->whereIn('slug', ['barberia-mensual', 'optica-mensual'])
+            ->whereIn('slug', ['pos-mensual'])
             ->update(['billing_period' => 'monthly', 'updated_at' => now()]);
 
         DB::table('subscriptions')

@@ -4,14 +4,11 @@ namespace App\Services;
 
 use App\Models\Branch;
 use App\Models\CashRegisterSession;
-use App\Models\Appointment;
-use App\Models\MedicalOrder;
 use App\Models\Payment;
 use App\Models\Product;
 use App\Models\Sale;
 use App\Models\SaleItem;
 use App\Models\Setting;
-use App\Models\User;
 use App\Support\UnitConverter;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -24,8 +21,6 @@ class SaleService
         return DB::transaction(function () use ($payload, $userId) {
             $branchId = (int) $payload['branch_id'];
             $companyId = Branch::withoutGlobalScopes()->whereKey($branchId)->value('company_id');
-            $medicalOrder = null;
-            $appointment = null;
             $cashSession = CashRegisterSession::query()
                 ->where('branch_id', $branchId)
                 ->where('user_id', $userId)
@@ -43,30 +38,6 @@ class SaleService
                 throw ValidationException::withMessages([
                     'items' => 'La venta debe tener al menos un producto.',
                 ]);
-            }
-
-            if (! empty($payload['appointment_id'])) {
-                $appointment = Appointment::query()->lockForUpdate()->find((int) $payload['appointment_id']);
-                $appointment?->authorizeManagementBy(User::query()->findOrFail($userId));
-                if (! $appointment || ! $appointment->canBeInvoiced() || $appointment->sale_id) {
-                    throw ValidationException::withMessages([
-                        'appointment_id' => 'La cita no está disponible para facturar.',
-                    ]);
-                }
-                if ((int) $appointment->branch_id !== $branchId || (int) $appointment->customer_id !== (int) $payload['customer_id']) {
-                    throw ValidationException::withMessages([
-                        'appointment_id' => 'La cita no corresponde a la sucursal o al cliente seleccionado.',
-                    ]);
-                }
-                $soldProductIds = collect($items)->map(fn (array $item) => (int) ($item['product_id'] ?? 0));
-                if ($appointment->billableServices()->pluck('id')->diff($soldProductIds)->isNotEmpty()) {
-                    throw ValidationException::withMessages([
-                        'appointment_id' => 'La venta debe incluir todos los servicios asignados en la cita.',
-                    ]);
-                }
-                if ($appointment->status !== Appointment::STATUS_COMPLETED) {
-                    $appointment->update(['status' => Appointment::STATUS_COMPLETED]);
-                }
             }
 
             $allowNegative = (bool) (Setting::getValue('business')['allow_negative_stock'] ?? false);
@@ -219,36 +190,11 @@ class SaleService
             $nextNumber = ((int) $lastNumber) + 1;
             $currency = $payload['currency'] ?? $this->resolveCurrency($companyId);
 
-            if (! empty($payload['medical_order_id'])) {
-                $medicalOrder = MedicalOrder::query()
-                    ->whereKey((int) $payload['medical_order_id'])
-                    ->first();
-
-                if (! $medicalOrder) {
-                    throw ValidationException::withMessages([
-                        'medical_order_id' => 'La orden medica seleccionada no existe.',
-                    ]);
-                }
-
-                if ($medicalOrder->status !== MedicalOrder::STATUS_ACTIVE) {
-                    throw ValidationException::withMessages([
-                        'medical_order_id' => 'Solo puedes usar ordenes medicas activas en una venta.',
-                    ]);
-                }
-
-                if ((int) $medicalOrder->customer_id !== (int) $payload['customer_id']) {
-                    throw ValidationException::withMessages([
-                        'medical_order_id' => 'La orden medica no corresponde al cliente seleccionado.',
-                    ]);
-                }
-            }
-
             $sale = Sale::query()->create([
                 'company_id' => $companyId,
                 'branch_id' => $branchId,
                 'user_id' => $userId,
                 'customer_id' => $payload['customer_id'] ?? null,
-                'medical_order_id' => $medicalOrder?->id,
                 'cash_register_session_id' => $cashSession->id,
                 'sale_number' => $nextNumber,
                 'status' => $balanceTotal > 0 ? Sale::STATUS_PENDING : Sale::STATUS_PAID,
@@ -335,15 +281,6 @@ class SaleService
                     sourceType: Sale::class,
                     sourceId: $sale->id,
                 );
-            }
-
-            if ($medicalOrder) {
-                $medicalOrder->update([
-                    'status' => MedicalOrder::STATUS_USED,
-                ]);
-            }
-            if ($appointment) {
-                $appointment->update(['sale_id' => $sale->id]);
             }
 
             return $sale->load(['items', 'payments', 'customer', 'user', 'branch']);

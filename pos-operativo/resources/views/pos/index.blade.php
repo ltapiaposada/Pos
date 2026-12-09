@@ -5,7 +5,6 @@
         $initialPosState = $oldPosState ?? [
             'branch_id' => null,
             'customer_id' => null,
-            'medical_order_id' => null,
             'global_discount' => 0,
             'items' => [],
             'payments' => [],
@@ -19,12 +18,6 @@
                     <li>{{ $error }}</li>
                 @endforeach
             </ul>
-        </div>
-    @endif
-    @if (! empty($initialPosState['appointment_id']))
-        <div class="alert alert-info mb-4">
-            <i class="fa-regular fa-calendar-check"></i>
-            Estás facturando una cita atendida. El cliente y el servicio ya fueron cargados.
         </div>
     @endif
 
@@ -303,28 +296,11 @@
                 @csrf
                 <input type="hidden" name="branch_id" :value="branchId">
                 <input type="hidden" name="customer_id" :value="customerId">
-                <input type="hidden" name="appointment_id" value="{{ $initialPosState['appointment_id'] ?? '' }}">
-                @if ($supportsMedicalOrders)
-                    <input type="hidden" name="medical_order_id" :value="medicalOrderId">
-                @endif
                 <input type="hidden" name="global_discount" :value="globalDiscount">
                 <input type="hidden" name="items" :value="itemsPayload">
                 <input type="hidden" name="payments" :value="paymentsPayload">
 
                 <div class="panel-body">
-                    @if ($supportsMedicalOrders)
-                    <div class="mb-4">
-                        <label class="field-label">Orden medica</label>
-                        <select x-model="medicalOrderId" class="select select-bordered w-full">
-                            <option value="">Sin orden medica</option>
-                            <template x-for="order in availableMedicalOrders" :key="order.id">
-                                <option :value="String(order.id)" x-text="`#${order.id} · ${order.patient_name} · ${order.ordered_at}`"></option>
-                            </template>
-                        </select>
-                        <p class="mt-1 text-xs text-base-content/60">Solo aparecen ordenes activas del paciente seleccionado.</p>
-                    </div>
-                    @endif
-
                     <h2 class="text-sm font-semibold">Pagos</h2>
                     <div class="mt-3 space-y-2 text-sm">
                         <div class="flex flex-col items-start justify-between gap-2 sm:flex-row sm:items-center">
@@ -552,15 +528,8 @@
                 showCashModal: false,
                 openBranchId: oldPosState.branch_id || '{{ $branchId }}',
                 customerId: oldPosState.customer_id || '',
-                medicalOrderId: oldPosState.medical_order_id || '',
                 customerSearch: '',
                 customers: @js($customers->map(fn ($customer) => ['id' => $customer->id, 'name' => $customer->name, 'document' => $customer->document])->values()->all()),
-                medicalOrders: @js($medicalOrders->map(fn ($order) => [
-                    'id' => $order->id,
-                    'customer_id' => $order->customer_id,
-                    'patient_name' => $order->customer?->name,
-                    'ordered_at' => optional($order->ordered_at)->format('d/m/Y H:i'),
-                ])->values()->all()),
                 filteredCustomers: [],
                 showCustomerDropdown: false,
                 showProducts: true,
@@ -610,13 +579,6 @@
                 },
                 get cartItemsCount() {
                     return this.cart.length;
-                },
-                get availableMedicalOrders() {
-                    if (!this.customerId) {
-                        return [];
-                    }
-
-                    return this.medicalOrders.filter(order => String(order.customer_id) === String(this.customerId));
                 },
                 get lineDiscountTotal() {
                     return this.cart.reduce((sum, item) => {
@@ -781,13 +743,9 @@
                     this.customerId = customer.id;
                     this.customerSearch = customer.name;
                     this.showCustomerDropdown = false;
-                    if (!this.availableMedicalOrders.some(order => String(order.id) === String(this.medicalOrderId))) {
-                        this.medicalOrderId = '';
-                    }
                 },
                 clearCustomer() {
                     this.customerId = null;
-                    this.medicalOrderId = '';
                     this.customerSearch = '';
                     this.filterCustomers();
                     this.showCustomerDropdown = false;
@@ -1188,7 +1146,6 @@
                 },
                 resetCheckoutState() {
                     this.customerId = null;
-                    this.medicalOrderId = '';
                     this.customerSearch = '';
                     this.cart = [];
                     this.globalDiscount = 0;

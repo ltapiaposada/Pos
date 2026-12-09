@@ -35,7 +35,7 @@
                                 <div class="font-semibold text-base-content">
                                     {{ \App\Models\CompanySubscription::billingPeriodOptions()[$subscription->billing_period] ?? $subscription->billing_period }}
                                     ·
-                                    {{ $subscription->plan_type === 'restaurant' ? 'Restaurante' : ($subscription->plan_type === 'pos' ? 'POS' : ucfirst($subscription->plan_type)) }}
+                                    {{ $subscription->plan_type === 'pos' ? 'POS' : ucfirst($subscription->plan_type) }}
                                 </div>
                                 <span class="badge badge-success">Pagada</span>
                             </div>

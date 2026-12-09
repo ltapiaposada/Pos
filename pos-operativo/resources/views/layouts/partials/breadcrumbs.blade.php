@@ -8,15 +8,9 @@
         'pos' => 'Punto de venta',
         'sales' => 'Facturas',
         'cash-register' => 'Caja',
-        'restaurant' => 'Restaurante',
-        'kitchen' => 'Cocina',
-        'tables' => 'Mesas',
         'orders' => 'Pedidos',
         'returns' => 'Devoluciones',
         'purchases' => 'Compras',
-        'appointments' => 'Citas',
-        'schedule' => 'Horarios disponibles',
-        'barbers' => 'Barberos',
         'overview' => 'Cajas de la empresa',
         'products' => 'Productos',
         'categories' => 'Categorias',
@@ -71,9 +65,7 @@
             }
 
             $crumbs[] = [
-                'label' => $part === 'index' && ($parts[0] ?? null) === 'appointments'
-                    ? 'Agenda de citas'
-                    : ($labels[$part] ?? Str::title(str_replace('-', ' ', $part))),
+                'label' => $labels[$part] ?? Str::title(str_replace('-', ' ', $part)),
                 'url' => $url,
                 'active' => $isLast,
             ];

@@ -56,28 +56,6 @@ return new class extends Migration
         $timestamp = now();
 
         DB::table('company_types')->updateOrInsert(
-            ['slug' => 'restaurant'],
-            [
-                'name' => 'Restaurante',
-                'features' => json_encode(['tables', 'orders', 'kitchen', 'menu']),
-                'is_active' => true,
-                'updated_at' => $timestamp,
-                'created_at' => $timestamp,
-            ]
-        );
-
-        DB::table('company_types')->updateOrInsert(
-            ['slug' => 'optic'],
-            [
-                'name' => 'Óptica',
-                'features' => json_encode(['optical_prescriptions', 'lenses', 'frames', 'patients']),
-                'is_active' => true,
-                'updated_at' => $timestamp,
-                'created_at' => $timestamp,
-            ]
-        );
-
-        DB::table('company_types')->updateOrInsert(
             ['slug' => 'pos'],
             [
                 'name' => 'POS normal',

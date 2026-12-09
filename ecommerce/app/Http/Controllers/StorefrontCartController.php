@@ -39,7 +39,6 @@ class StorefrontCartController extends Controller
             'product_id' => ['required', 'integer'],
             'quantity' => ['nullable', 'numeric', 'min:1', 'max:999'],
             'variant_id' => ['nullable', 'integer'],
-            'appointment_at' => ['nullable', 'date', 'after:now'],
         ]);
         $context = $context->fromRequest($request);
         try {
@@ -53,14 +52,7 @@ class StorefrontCartController extends Controller
 
             return back()->withErrors(['cart' => 'El producto ya no está disponible. Actualiza el catálogo e inténtalo nuevamente.']);
         }
-        if (! empty($data['appointment_at']) || ($product['payload']['product_type'] ?? null) === 'service') {
-            if ($request->expectsJson()) {
-                return response()->json(['message' => 'Las citas se reservan desde Agendar cita y no se agregan al carrito.'], 422);
-            }
-
-            return back()->withErrors(['appointment' => 'Las citas se reservan desde Agendar cita y no se agregan al carrito.']);
-        }
-        $cart->add($context['company']->id, $product, $data['quantity'] ?? 1, $data['variant_id'] ?? null, $data['appointment_at'] ?? null);
+        $cart->add($context['company']->id, $product, $data['quantity'] ?? 1, $data['variant_id'] ?? null);
 
         if ($request->expectsJson()) {
             return response()->json([

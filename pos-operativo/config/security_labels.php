@@ -5,7 +5,6 @@ return [
         'admin' => 'Administrador',
         'supervisor' => 'Supervisor',
         'cashier' => 'Cajero',
-        'barbero' => 'Barbero',
     ],
     'product_types' => [
         'simple' => 'Producto',
@@ -25,8 +24,6 @@ return [
         'manage_customers' => 'Gestionar contactos',
         'manage_inventory' => 'Gestionar inventario',
         'view_reports' => 'Ver reportes',
-        'view_barber_reports' => 'Ver reporte de cortes',
-        'manage_appointments' => 'Gestionar agenda de citas',
         'open_cash_register' => 'Abrir caja',
         'close_cash_register' => 'Cerrar caja',
         'record_cash_movement' => 'Registrar movimientos de caja',
@@ -38,10 +35,5 @@ return [
         'manage_purchases' => 'Gestionar compras',
         'manage_accounting' => 'Gestionar contabilidad',
         'manage_ecommerce_orders' => 'Gestionar pedidos de la tienda virtual',
-        'manage_restaurant' => 'Gestionar restaurante',
-        'manage_restaurant_kitchen' => 'Gestionar cocina',
-        'manage_optometry_patients' => 'Gestionar pacientes de óptica',
-        'manage_optometry_records' => 'Gestionar historias clínicas',
-        'manage_optometry_orders' => 'Gestionar órdenes médicas',
     ],
 ];

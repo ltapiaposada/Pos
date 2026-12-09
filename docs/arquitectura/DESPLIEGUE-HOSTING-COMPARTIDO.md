@@ -13,7 +13,7 @@ Solo e-commerce usa el subdominio para identificar la empresa. POS y administrac
 | API/canónico e-commerce | `tienda.tudominio.com` | `/home/USUARIO/pos-platform/ecommerce/public` |
 | Tienda por empresa | `*.tudominio.com` | `/home/USUARIO/pos-platform/ecommerce/public` |
 
-Por ejemplo, `cafeteria-sol.tudominio.com` y `optica-centro.tudominio.com` llegan a la misma aplicación e-commerce. Esta busca el host en `administracion.companies.domain` y carga los ajustes de tienda por `company_id`. Registra los nuevos dominios de tienda en Compañías y completa su activación. Los hosts reservados `pos`, `admin` y `tienda` se configuran explícitamente antes del comodín.
+Por ejemplo, `cafeteria-sol.tudominio.com` y `ferreteria-centro.tudominio.com` llegan a la misma aplicación e-commerce. Esta busca el host en `administracion.companies.domain` y carga los ajustes de tienda por `company_id`. Registra los nuevos dominios de tienda en Compañías y completa su activación. Los hosts reservados `pos`, `admin` y `tienda` se configuran explícitamente antes del comodín.
 
 En el panel DNS se debe crear un registro wildcard `*.tudominio.com` hacia el hosting y, en el panel de hosting, un subdominio wildcard que apunte a `ecommerce/public`. Configura también TLS para el comodín. En producción, `*.visionatiempo.com` apunta a `/home/visionat/tienda.visionatiempo.com/public`. El dominio principal y los dominios explícitos tienen sus propias entradas en cPanel. Al crear el comodín en esa cuenta, primero se desmarcó la opción de compartir raíz y luego se escribió el dominio para habilitar la ruta pública de E-commerce.
 

@@ -3,19 +3,15 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\SaleRequest;
-use App\Models\Appointment;
 use App\Models\Branch;
 use App\Models\CashRegisterSession;
 use App\Models\Customer;
-use App\Models\MedicalOrder;
 use App\Models\Product;
 use App\Models\Sale;
 use App\Services\InventoryService;
 use App\Services\SaleService;
-use App\Support\CompanyContext;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use RuntimeException;
@@ -27,14 +23,6 @@ class PosController extends Controller
     {
         $branches = Branch::query()->orderBy('name')->get();
         $branchId = $request->get('branch_id', $request->user()->branch_id ?? $branches->first()?->id);
-        $appointmentToInvoice = null;
-        if ($appointmentId = $request->integer('appointment_id')) {
-            $appointmentToInvoice = Appointment::query()->with(['product.tax', 'services.tax'])->findOrFail($appointmentId);
-            $appointmentToInvoice->authorizeManagementBy($request->user());
-            abort_unless($appointmentToInvoice->status === Appointment::STATUS_COMPLETED, 422, 'Solo puedes facturar citas atendidas.');
-            abort_if($appointmentToInvoice->sale_id, 422, 'Esta cita ya fue facturada.');
-            $branchId = $appointmentToInvoice->branch_id ?: $branchId;
-        }
         $customers = Customer::query()
             ->where('is_active', true)
             ->orderBy('name')
@@ -50,13 +38,6 @@ class PosController extends Controller
             ->first();
         $requiresCashSession = $openSession === null;
         $oldItems = $this->normalizeOldInputArray($request->session()->getOldInput('items', []));
-        if ($appointmentToInvoice && $oldItems === []) {
-            $oldItems = $appointmentToInvoice->billableServices()->map(fn (Product $service) => [
-                'product_id' => $service->id,
-                'quantity' => 1,
-                'unit_price' => $service->sale_price,
-            ])->values()->all();
-        }
         $oldProductIds = collect($oldItems)->pluck('product_id')->filter()->map(fn ($id) => (int) $id)->unique()->values();
         $oldProducts = Product::query()
             ->with(['tax:id,rate', 'kitItems.componentProduct', 'modifierGroups.options.product'])
@@ -70,9 +51,7 @@ class PosController extends Controller
 
         $oldPosState = [
             'branch_id' => (string) ($request->session()->getOldInput('branch_id') ?? $branchId),
-            'customer_id' => $request->session()->getOldInput('customer_id', $appointmentToInvoice?->customer_id ?? $request->query('customer_id')),
-            'medical_order_id' => $request->session()->getOldInput('medical_order_id', $request->query('medical_order_id')),
-            'appointment_id' => $request->session()->getOldInput('appointment_id', $appointmentToInvoice?->id),
+            'customer_id' => $request->session()->getOldInput('customer_id', $request->query('customer_id')),
             'global_discount' => (float) ($request->session()->getOldInput('global_discount', 0)),
             'items' => collect($oldItems)->map(function (array $item) use ($oldProducts) {
                 $productId = (int) ($item['product_id'] ?? 0);
@@ -102,18 +81,7 @@ class PosController extends Controller
                 })->values()->all(),
         ];
 
-        $supportsMedicalOrders = CompanyContext::isOpticService($request->user()?->company);
-        $medicalOrders = collect();
-
-        if ($supportsMedicalOrders && Schema::hasTable('medical_orders')) {
-            $medicalOrders = MedicalOrder::query()
-                ->with('customer:id,name,document')
-                ->where('status', MedicalOrder::STATUS_ACTIVE)
-                ->latest('ordered_at')
-                ->get();
-        }
-
-        return view('pos.index', compact('branches', 'branchId', 'customers', 'requiresCashSession', 'oldPosState', 'medicalOrders', 'supportsMedicalOrders'));
+        return view('pos.index', compact('branches', 'branchId', 'customers', 'requiresCashSession', 'oldPosState'));
     }
 
     public function products(Request $request)
@@ -360,8 +328,6 @@ class PosController extends Controller
             $sale = $saleService->createSale([
                 'branch_id' => $request->integer('branch_id'),
                 'customer_id' => $request->input('customer_id'),
-                'medical_order_id' => $request->input('medical_order_id'),
-                'appointment_id' => $request->input('appointment_id'),
                 'items' => $request->input('items'),
                 'global_discount' => $request->input('global_discount', 0),
                 'payments' => $request->input('payments'),
@@ -381,14 +347,14 @@ class PosController extends Controller
 
     public function show(Sale $sale)
     {
-        $sale->load(['items.serials', 'items.lots.lot', 'payments', 'customer', 'user', 'branch', 'medicalOrder']);
+        $sale->load(['items.serials', 'items.lots.lot', 'payments', 'customer', 'user', 'branch']);
 
         return view('sales.show', compact('sale'));
     }
 
     public function ticket(Sale $sale)
     {
-        $sale->load(['items.serials', 'items.lots.lot', 'payments', 'customer', 'user', 'branch', 'medicalOrder']);
+        $sale->load(['items.serials', 'items.lots.lot', 'payments', 'customer', 'user', 'branch']);
 
         return view('sales.ticket', compact('sale'));
     }
@@ -396,7 +362,7 @@ class PosController extends Controller
     public function invoices(Request $request)
     {
         $query = Sale::query()
-            ->with(['branch', 'customer', 'user', 'medicalOrder'])
+            ->with(['branch', 'customer', 'user'])
             ->recordedInvoices()
             ->orderByDesc('sold_at')
             ->orderByDesc('id');

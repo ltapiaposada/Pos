@@ -3,7 +3,6 @@
 namespace App\Http\Controllers;
 
 use App\Models\Payment;
-use App\Models\RestaurantOrder;
 use App\Models\Sale;
 use App\Services\AccountingPostingService;
 use App\Services\EcommerceEventPublisher;
@@ -20,36 +19,9 @@ class EcommerceOrderManagementController extends Controller
     {
         $search = (string) $request->get('q', '');
         $status = (string) $request->get('status', '');
-        $isRestaurantService = \App\Support\CompanyContext::isRestaurantService($request->user()?->company);
-
-        $restaurantOrders = $isRestaurantService
-            ? RestaurantOrder::query()
-                ->with(['customer', 'branch', 'table'])
-                ->where(function ($query) {
-                    $query->where('notes', 'like', 'Origen: Pedido web restaurante%')
-                        ->orWhereIn('order_type', [
-                            RestaurantOrder::TYPE_DELIVERY,
-                            RestaurantOrder::TYPE_TAKEAWAY,
-                        ]);
-                })
-                ->whereNull('sale_id')
-                ->when($search !== '', function ($query) use ($search) {
-                    $query->where(function ($builder) use ($search) {
-                        $builder->where('order_number', 'like', "%{$search}%")
-                            ->orWhereHas('customer', fn ($q) => $q->where('name', 'like', "%{$search}%"))
-                            ->orWhere('notes', 'like', "%{$search}%");
-                    });
-                })
-                ->when($status !== '' && array_key_exists($status, RestaurantOrder::statusOptions()), fn ($query) => $query->where('status', $status))
-                ->orderByDesc('opened_at')
-                ->orderByDesc('id')
-                ->limit(20)
-                ->get()
-            : collect();
-
         $query = Sale::query()
             ->with(['customer', 'branch', 'payments'])
-            ->where('order_source', $isRestaurantService ? Sale::SOURCE_RESTAURANT : Sale::SOURCE_ECOMMERCE)
+            ->where('order_source', Sale::SOURCE_ECOMMERCE)
             ->orderByDesc('sold_at')
             ->orderByDesc('id');
 
@@ -69,12 +41,9 @@ class EcommerceOrderManagementController extends Controller
 
         return view('ecommerce_admin.orders.index', [
             'orders' => $orders,
-            'restaurantOrders' => $restaurantOrders,
             'statusOptions' => $this->filterStatusOptions($request),
             'statusLabels' => $this->statusLabels(),
             'saleStatusOptions' => $this->saleStatusOptions(),
-            'restaurantStatusOptions' => RestaurantOrder::statusOptions(),
-            'isRestaurantService' => $isRestaurantService,
         ]);
     }
 
@@ -179,14 +148,12 @@ class EcommerceOrderManagementController extends Controller
 
     private function statusLabels(): array
     {
-        return $this->saleStatusOptions() + RestaurantOrder::statusOptions();
+        return $this->saleStatusOptions();
     }
 
     private function filterStatusOptions(Request $request): array
     {
-        return \App\Support\CompanyContext::isRestaurantService($request->user()?->company)
-            ? RestaurantOrder::statusOptions()
-            : $this->saleStatusOptions();
+        return $this->saleStatusOptions();
     }
 
     private function saleStatusOptions(): array
@@ -237,8 +204,6 @@ class EcommerceOrderManagementController extends Controller
 
     private function serviceSaleSource(Request $request): string
     {
-        return \App\Support\CompanyContext::isRestaurantService($request->user()?->company)
-            ? Sale::SOURCE_RESTAURANT
-            : Sale::SOURCE_ECOMMERCE;
+        return Sale::SOURCE_ECOMMERCE;
     }
 }
