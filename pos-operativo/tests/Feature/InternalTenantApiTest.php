@@ -103,6 +103,12 @@ class InternalTenantApiTest extends TestCase
         $this->assertDatabaseCount('branches', 1);
         $this->assertDatabaseHas('taxes', ['company_id' => $company->id, 'name' => 'IVA 19%', 'rate' => 19]);
         $this->assertDatabaseHas('taxes', ['company_id' => $company->id, 'name' => 'Exento 0%', 'rate' => 0]);
+        $this->assertDatabaseHas('customers', [
+            'company_id' => $company->id,
+            'document' => \App\Models\Customer::FINAL_CONSUMER_DOCUMENT,
+            'name' => \App\Models\Customer::FINAL_CONSUMER_NAME,
+            'is_active' => true,
+        ]);
         $this->assertSame('Dato local antiguo', Setting::where('company_id', $company->id)->where('key', 'business')->firstOrFail()->value['name']);
         $this->assertSame([
             'name' => 'Empresa API',

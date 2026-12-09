@@ -23,6 +23,7 @@ class PosController extends Controller
     {
         $branches = Branch::query()->orderBy('name')->get();
         $branchId = $request->get('branch_id', $request->user()->branch_id ?? $branches->first()?->id);
+        $defaultCustomerId = Customer::ensureFinalConsumer((int) $request->user()->company_id)->id;
         $customers = Customer::query()
             ->where('is_active', true)
             ->orderBy('name')
@@ -81,7 +82,7 @@ class PosController extends Controller
                 })->values()->all(),
         ];
 
-        return view('pos.index', compact('branches', 'branchId', 'customers', 'requiresCashSession', 'oldPosState'));
+        return view('pos.index', compact('branches', 'branchId', 'customers', 'defaultCustomerId', 'requiresCashSession', 'oldPosState'));
     }
 
     public function products(Request $request)

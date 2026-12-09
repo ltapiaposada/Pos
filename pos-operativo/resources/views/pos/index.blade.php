@@ -527,7 +527,8 @@
                 requiresCashSession: @js($requiresCashSession),
                 showCashModal: false,
                 openBranchId: oldPosState.branch_id || '{{ $branchId }}',
-                customerId: oldPosState.customer_id || '',
+                defaultCustomerId: @js($defaultCustomerId),
+                customerId: oldPosState.customer_id || @js($defaultCustomerId) || '',
                 customerSearch: '',
                 customers: @js($customers->map(fn ($customer) => ['id' => $customer->id, 'name' => $customer->name, 'document' => $customer->document])->values()->all()),
                 filteredCustomers: [],
@@ -1145,8 +1146,9 @@
                     this.cart.splice(index, 1);
                 },
                 resetCheckoutState() {
-                    this.customerId = null;
-                    this.customerSearch = '';
+                    const defaultCustomer = this.customers.find(customer => String(customer.id) === String(this.defaultCustomerId));
+                    this.customerId = defaultCustomer ? defaultCustomer.id : null;
+                    this.customerSearch = defaultCustomer ? defaultCustomer.name : '';
                     this.cart = [];
                     this.globalDiscount = 0;
                     this.paymentCash = 0;

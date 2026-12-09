@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\Branch;
 use App\Models\Company;
+use App\Models\Customer;
 use App\Models\Tax;
 use App\Models\Inventory;
 use App\Models\Product;
@@ -135,6 +136,7 @@ class InternalTenantController extends Controller
         DB::transaction(function () use ($data, $company): void {
 
             $this->ensureDefaultTaxes($company->id);
+            Customer::ensureFinalConsumer($company->id);
 
             $branch = Branch::withoutGlobalScopes()->firstOrCreate(
                 ['company_id' => $company->id, 'code' => 'PRN-'.strtoupper(Str::substr($company->tenant_uuid, 0, 8))],

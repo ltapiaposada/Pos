@@ -41,20 +41,7 @@ class CompanyKickoffService
             ]);
         }
 
-        $customer = Customer::withoutGlobalScopes()->withTrashed()->firstOrNew([
-            'company_id' => $company->id,
-            'document' => '222222222222',
-        ]);
-        $customer->fill([
-            'name' => 'Consumidor Final',
-            'email' => null,
-            'phone' => null,
-            'address' => null,
-            'contact_type' => Customer::TYPE_PERSON,
-            'is_active' => true,
-        ]);
-        $customer->deleted_at = null;
-        $customer->save();
+        Customer::ensureFinalConsumer($company->id);
 
         (new TaxSeeder)->run($company->id);
         (new SettingsSeeder)->run($company->id);

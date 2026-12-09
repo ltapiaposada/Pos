@@ -10,9 +10,9 @@ class CustomerSeeder extends Seeder
     public function run(): void
     {
         Customer::query()->updateOrCreate(
-            ['document' => '222222222222'],
+            ['document' => Customer::FINAL_CONSUMER_DOCUMENT],
             [
-                'name' => 'Consumidor Final',
+                'name' => Customer::FINAL_CONSUMER_NAME,
                 'email' => null,
                 'phone' => null,
                 'address' => null,
