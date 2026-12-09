@@ -6,3 +6,9 @@
 **/.phpunit.result.cache
 **/public/build/
 **/storage/*.key
+
+# Respaldos y volcados con datos reales: no se versionan
+/backups/
+/pos-operativo/backups/
+/pos-operativo/database/pos_full.sql
+/pos-operativo/database/seed_data_only.sql
