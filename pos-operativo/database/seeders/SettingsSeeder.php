@@ -20,15 +20,10 @@ class SettingsSeeder extends Seeder
             ->where('key', 'business')
             ->first()?->value ?? [];
         $default = [
-            'name' => 'Mi Tienda POS',
-            'nit' => 'NIT-000000',
-            'address' => 'Calle Principal 123',
-            'phone' => '555-0101',
-            'currency' => 'USD',
+            'currency' => config('pos.default_currency'),
             'ecommerce_flat_shipping' => (float) config('pos.ecommerce_flat_shipping', 0),
             'ecommerce_coupons' => (array) config('pos.ecommerce_coupons', []),
             'allow_negative_stock' => false,
-            'default_tax_id' => 1,
         ];
 
         Setting::query()->updateOrCreate(

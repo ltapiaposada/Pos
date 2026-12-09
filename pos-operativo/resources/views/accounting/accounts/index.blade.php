@@ -29,12 +29,12 @@
                                     <p class="text-xs text-base-content/60">Padre: {{ $account->parent->code }}</p>
                                 @endif
                             </div>
-                            <a href="{{ route('accounting.accounts.edit', $account) }}" class="btn btn-outline-primary btn-xs">Editar</a>
+                            <a href="{{ route('accounting.accounts.edit', $account) }}" class="edit-icon" aria-label="Editar" title="Editar"><i class="fa-solid fa-pen" aria-hidden="true"></i></a>
                         </div>
                         <div class="mt-2 grid grid-cols-2 gap-2 text-xs">
                             <div class="rounded-xl border border-base-300 bg-base-100 px-3 py-2">
                                 <p class="text-base-content/60">Tipo</p>
-                                <p class="capitalize">{{ $account->type }}</p>
+                                <p>{{ $account->typeLabel() }}</p>
                             </div>
                             <div class="rounded-xl border border-base-300 bg-base-100 px-3 py-2">
                                 <p class="text-base-content/60">Naturaleza</p>
@@ -78,12 +78,12 @@
                                         <div class="text-xs text-base-content/60">Padre: {{ $account->parent->code }}</div>
                                     @endif
                                 </td>
-                                <td class="capitalize">{{ $account->type }}</td>
+                                <td>{{ $account->typeLabel() }}</td>
                                 <td>{{ $account->nature === 'debit' ? 'Debito' : 'Credito' }}</td>
                                 <td>{{ $account->level }}</td>
                                 <td>{{ $account->is_postable ? 'Si' : 'No' }}</td>
                                 <td class="text-right">
-                                    <a href="{{ route('accounting.accounts.edit', $account) }}" class="btn btn-outline-primary btn-xs">Editar</a>
+                                    <a href="{{ route('accounting.accounts.edit', $account) }}" class="edit-icon" aria-label="Editar" title="Editar"><i class="fa-solid fa-pen" aria-hidden="true"></i></a>
                                 </td>
                             </tr>
                         @empty

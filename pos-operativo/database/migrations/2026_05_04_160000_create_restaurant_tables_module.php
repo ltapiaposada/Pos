@@ -21,8 +21,8 @@ return new class extends Migration
                 $table->boolean('is_active')->default(true);
                 $table->timestamps();
 
-                $table->unique(['branch_id', 'number']);
-                $table->index(['company_id', 'branch_id', 'status']);
+                $table->unique(['branch_id', 'number'], 'rt_branch_number_unique');
+                $table->index(['company_id', 'branch_id', 'status'], 'rt_company_branch_status_idx');
             });
         }
 
@@ -47,9 +47,9 @@ return new class extends Migration
                 $table->timestamp('closed_at')->nullable();
                 $table->timestamps();
 
-                $table->unique(['branch_id', 'order_number']);
-                $table->index(['company_id', 'branch_id', 'status']);
-                $table->index(['company_id', 'sale_id']);
+                $table->unique(['branch_id', 'order_number'], 'ro_branch_number_unique');
+                $table->index(['company_id', 'branch_id', 'status'], 'ro_company_branch_status_idx');
+                $table->index(['company_id', 'sale_id'], 'ro_company_sale_idx');
             });
         }
 
@@ -66,8 +66,8 @@ return new class extends Migration
                 $table->string('kitchen_status', 30)->default('pending');
                 $table->timestamps();
 
-                $table->index(['company_id', 'restaurant_order_id']);
-                $table->index(['company_id', 'kitchen_status']);
+                $table->index(['company_id', 'restaurant_order_id'], 'roi_company_order_idx');
+                $table->index(['company_id', 'kitchen_status'], 'roi_company_kitchen_idx');
             });
         }
     }

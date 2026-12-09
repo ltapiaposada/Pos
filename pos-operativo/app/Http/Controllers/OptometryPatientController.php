@@ -13,8 +13,7 @@ class OptometryPatientController extends Controller
     {
         $query = Customer::query()
             ->with('optometryProfile')
-            ->where('contact_type', Customer::TYPE_PERSON)
-            ->whereHas('optometryProfile');
+            ->optometryPatients();
 
         if ($search = trim((string) $request->get('q', ''))) {
             $query->where(function ($builder) use ($search) {
@@ -44,7 +43,7 @@ class OptometryPatientController extends Controller
 
     public function show(Customer $patient)
     {
-        abort_unless($patient->optometryProfile()->exists(), 404);
+        $this->ensureOptometryPatient($patient);
 
         $patient->load([
             'optometryProfile',
@@ -57,7 +56,7 @@ class OptometryPatientController extends Controller
 
     public function edit(Customer $patient)
     {
-        abort_unless($patient->optometryProfile()->exists(), 404);
+        $this->ensureOptometryPatient($patient);
         $patient->load('optometryProfile');
 
         return view('optometry.patients.edit', compact('patient'));
@@ -65,7 +64,7 @@ class OptometryPatientController extends Controller
 
     public function update(OptometryPatientRequest $request, Customer $patient)
     {
-        abort_unless($patient->optometryProfile()->exists(), 404);
+        $this->ensureOptometryPatient($patient);
 
         $patient->update($request->patientData());
         $this->syncProfile($patient, $request->profileData());
@@ -79,5 +78,11 @@ class OptometryPatientController extends Controller
             ['customer_id' => $patient->id],
             $data
         );
+    }
+
+    private function ensureOptometryPatient(Customer $patient): void
+    {
+        abort_unless($patient->canBeOptometryPatient(), 404);
+        $patient->ensureOptometryProfile();
     }
 }

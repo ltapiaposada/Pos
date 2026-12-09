@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\BelongsToCompanyThroughBranch;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
@@ -50,6 +51,7 @@ class Sale extends Model
         'customer_note',
         'total',
         'paid_total',
+        'return_credit_total',
         'change_total',
         'currency',
         'sold_at',
@@ -67,11 +69,20 @@ class Sale extends Model
         'coupon_discount_total' => 'decimal:2',
         'total' => 'decimal:2',
         'paid_total' => 'decimal:2',
+        'return_credit_total' => 'decimal:2',
         'change_total' => 'decimal:2',
         'sold_at' => 'datetime',
         'invoiced_at' => 'datetime',
         'accounted_at' => 'datetime',
     ];
+
+    public function scopeRecordedInvoices(Builder $query): Builder
+    {
+        return $query->where(function (Builder $invoice): void {
+            $invoice->whereIn('order_source', [self::SOURCE_POS, self::SOURCE_RESTAURANT])
+                ->orWhereNotNull('invoiced_at');
+        });
+    }
 
     public function branch()
     {
@@ -108,9 +119,82 @@ class Sale extends Model
         return $this->hasMany(Payment::class);
     }
 
+    public function cashOnDeliveryPayment()
+    {
+        return $this->hasOne(Payment::class)->where('method', Payment::METHOD_CASH_ON_DELIVERY);
+    }
+
+    public function receivablePayments()
+    {
+        return $this->hasMany(Payment::class)
+            ->whereNotIn('method', [Payment::METHOD_CREDIT, Payment::METHOD_CASH_ON_DELIVERY]);
+    }
+
+    public function scopeCollectible(Builder $query): Builder
+    {
+        return $query->where(function (Builder $sales): void {
+            $sales->where('order_source', self::SOURCE_POS)
+                ->orWhere(fn (Builder $orders) => $orders->cashOnDeliveryInvoices());
+        });
+    }
+
+    public function scopeCashOnDeliveryInvoices(Builder $query): Builder
+    {
+        return $query->where('order_source', self::SOURCE_ECOMMERCE)
+            ->whereNotNull('invoiced_at')
+            ->whereNotNull('accounted_at')
+            ->whereHas('cashOnDeliveryPayment');
+    }
+
+    public function scopeWithOutstandingReceivable(Builder $query): Builder
+    {
+        $collections = Payment::query()
+            ->selectRaw('COALESCE(SUM(amount), 0)')
+            ->whereColumn('payments.sale_id', 'sales.id')
+            ->whereNotIn('method', [Payment::METHOD_CREDIT, Payment::METHOD_CASH_ON_DELIVERY])
+            ->whereNull('voided_at')->toBase();
+
+        return $query->where(function (Builder $sales) use ($collections): void {
+            $sales->where(fn (Builder $pos) => $pos->where('order_source', self::SOURCE_POS)
+                ->whereRaw('total > paid_total + return_credit_total'))
+                ->orWhere(fn (Builder $orders) => $orders->cashOnDeliveryInvoices()
+                    ->whereRaw('total - return_credit_total > ('.$collections->toSql().')', $collections->getBindings()));
+        });
+    }
+
+    public function receivablePaidTotal(): float
+    {
+        if ($this->isEcommerceCashOnDelivery()) {
+            // Older orders could be marked paid upon delivery without a collection.
+            return round((float) $this->receivablePayments->whereNull('voided_at')->sum('amount'), 2);
+        }
+
+        return (float) $this->paid_total;
+    }
+
+    public function isEcommerceCashOnDelivery(): bool
+    {
+        return $this->order_source === self::SOURCE_ECOMMERCE && $this->cashOnDeliveryPayment !== null;
+    }
+
+    public function outstandingAmount(): float
+    {
+        return round(max(0, (float) $this->total - $this->receivablePaidTotal() - (float) $this->return_credit_total), 2);
+    }
+
+    public function returns()
+    {
+        return $this->hasMany(ReturnModel::class);
+    }
+
     public function restaurantOrder()
     {
         return $this->hasOne(RestaurantOrder::class);
+    }
+
+    public function appointments()
+    {
+        return $this->hasMany(Appointment::class);
     }
 
     public function invoicedBy()

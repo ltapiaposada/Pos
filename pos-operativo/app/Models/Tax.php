@@ -18,6 +18,11 @@ class Tax extends Model
         'is_active',
     ];
 
+    protected $casts = [
+        'rate' => 'decimal:2',
+        'is_active' => 'boolean',
+    ];
+
     public function company()
     {
         return $this->belongsTo(Company::class);

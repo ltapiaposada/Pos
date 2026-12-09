@@ -26,6 +26,17 @@ class ClinicalRecordRequest extends FormRequest
             'observations' => ['nullable', 'string'],
             'professional_name' => ['nullable', 'string', 'max:255'],
             'professional_license' => ['nullable', 'string', 'max:255'],
+            'previous_rx_od' => ['nullable', 'string'], 'previous_rx_oi' => ['nullable', 'string'],
+            'av_sc_vl_od' => ['nullable', 'string', 'max:40'], 'av_sc_vl_oi' => ['nullable', 'string', 'max:40'],
+            'av_sc_vl_ao' => ['nullable', 'string', 'max:40'], 'pinhole' => ['nullable', 'string', 'max:40'],
+            'av_sc_vp_od' => ['nullable', 'string', 'max:40'], 'av_sc_vp_oi' => ['nullable', 'string', 'max:40'],
+            'av_sc_vp_ao' => ['nullable', 'string', 'max:40'], 'dominant_eye' => ['nullable', 'string', 'max:40'],
+            'refraction_od' => ['nullable', 'string'], 'refraction_oi' => ['nullable', 'string'],
+            'subjective_od' => ['nullable', 'string'], 'subjective_oi' => ['nullable', 'string'],
+            'final_rx_od' => ['nullable', 'string'], 'final_rx_oi' => ['nullable', 'string'],
+            'final_av' => ['nullable', 'string', 'max:40'], 'add_power' => ['nullable', 'string', 'max:40'],
+            'pupillary_distance' => ['nullable', 'string', 'max:40'], 'lens_type' => ['nullable', 'string', 'max:255'],
+            'conduct' => ['nullable', 'string'],
         ];
     }
 }

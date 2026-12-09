@@ -19,6 +19,7 @@ class PurchaseService
             $branchId = (int) $payload['branch_id'];
             $companyId = Branch::withoutGlobalScopes()->whereKey($branchId)->value('company_id');
             $items = $payload['items'];
+            $taxIsRecoverable = (bool) ($payload['tax_is_recoverable'] ?? false);
 
             if (count($items) === 0) {
                 throw ValidationException::withMessages([
@@ -111,6 +112,7 @@ class PurchaseService
                 'invoice_number' => $payload['invoice_number'] ?? null,
                 'subtotal' => $subtotal,
                 'tax_total' => $taxTotal,
+                'tax_is_recoverable' => $taxIsRecoverable,
                 'total' => $total,
                 'paid_total' => $paidTotal,
                 'balance_total' => $balanceTotal,
@@ -134,6 +136,10 @@ class PurchaseService
                 ]);
 
                 $product = $products->get($line['product_id']);
+                $inventoryUnitCost = $taxIsRecoverable
+                    ? $line['unit_cost']
+                    : round($line['unit_cost'] + $line['tax_amount'] / $line['quantity'], 2);
+
                 if ($product->tracksInventory()) {
                     app(InventoryService::class)->adjust([
                         'branch_id' => $branchId,
@@ -141,7 +147,7 @@ class PurchaseService
                         'user_id' => $userId,
                         'type' => 'IN',
                         'quantity' => $line['quantity'],
-                        'cost_price' => $line['unit_cost'],
+                        'cost_price' => $inventoryUnitCost,
                         'ref_type' => 'purchase',
                         'ref_id' => $purchase->id,
                         'notes' => 'Ingreso por compra',
@@ -186,7 +192,7 @@ class PurchaseService
                             'expires_at' => $tracking['expires_at'] ?: $lot->expires_at,
                             'quantity' => (float) $lot->quantity + (float) $line['quantity'],
                             'remaining_quantity' => (float) $lot->remaining_quantity + (float) $line['quantity'],
-                            'unit_cost' => $line['unit_cost'],
+                            'unit_cost' => $inventoryUnitCost,
                         ]);
                     } else {
                         InventoryLot::query()->create([
@@ -198,13 +204,13 @@ class PurchaseService
                             'expires_at' => $tracking['expires_at'],
                             'quantity' => $line['quantity'],
                             'remaining_quantity' => $line['quantity'],
-                            'unit_cost' => $line['unit_cost'],
+                            'unit_cost' => $inventoryUnitCost,
                         ]);
                     }
                 }
 
                 Product::query()->whereKey($line['product_id'])->update([
-                    'cost_price' => $line['unit_cost'],
+                    'cost_price' => $inventoryUnitCost,
                 ]);
             }
 

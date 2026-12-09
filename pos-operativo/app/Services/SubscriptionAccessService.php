@@ -102,7 +102,8 @@ class SubscriptionAccessService
                 ->where('payment_status', CompanySubscription::PAYMENT_STATUS_PAID)
                 ->whereDate('starts_at', '<=', $today)
                 ->where(fn ($query) => $query->whereNull('ends_at')->orWhereDate('ends_at', '>=', $today))
-                ->whereHas('service', fn ($query) => $query->whereIn('slug', ['pos', 'restaurant', 'optic']))
+                ->whereHas('service', fn ($query) => $query->whereIn('slug', ['pos', 'restaurant', 'optic'])
+                    ->orWhereIn('pos_profile', ['pos', 'optic']))
                 ->orderByDesc('starts_at')
                 ->orderByDesc('ends_at')
                 ->orderByDesc('id')
@@ -219,7 +220,7 @@ class SubscriptionAccessService
             ->where('payment_status', CompanySubscription::PAYMENT_STATUS_PAID)
             ->whereDate('starts_at', '<=', now()->toDateString())
             ->where(fn ($query) => $query->whereNull('ends_at')->orWhereDate('ends_at', '>=', now()->toDateString()))
-            ->whereHas('service', fn ($query) => $query->where('slug', $service))
+            ->whereHas('service', fn ($query) => $query->where('slug', $service)->orWhere('pos_profile', $service))
             ->exists();
     }
 
@@ -231,6 +232,11 @@ class SubscriptionAccessService
 
         if ($company->status !== Company::STATUS_ACTIVE || ! $this->hasEnabledEntitlement($company, $service)) {
             return false;
+        }
+
+        if ($service === 'ecommerce') {
+            return $this->hasEnabledEntitlement($company, 'pos')
+                && $this->paidActiveSubscriptionsForCompany($company)->isNotEmpty();
         }
 
         return $service === 'pos'

@@ -13,10 +13,180 @@
                 color: inherit !important;
             }
         </style>
+        @php
+            $companyPalette = \App\Support\ColorPalette::resolve(\App\Models\Setting::businessProfile()['color_palette'] ?? null);
+        @endphp
+        <style>
+            :root {
+                --primary: {{ \App\Support\ColorPalette::rgb($companyPalette['primary']) }};
+                --primary-hover: {{ \App\Support\ColorPalette::rgb($companyPalette['primary_hover']) }};
+                --secondary: {{ \App\Support\ColorPalette::rgb($companyPalette['secondary']) }};
+                --accent: {{ \App\Support\ColorPalette::rgb($companyPalette['accent']) }};
+                --palette-primary: {{ $companyPalette['primary'] }};
+                --palette-primary-hover: {{ $companyPalette['primary_hover'] }};
+                --palette-primary-dark: {{ $companyPalette['primary_dark'] }};
+                --palette-secondary: {{ $companyPalette['secondary'] }};
+                --palette-accent: {{ $companyPalette['accent'] }};
+                --bs-primary: {{ $companyPalette['primary'] }};
+                --bs-primary-rgb: {{ str_replace(' ', ', ', \App\Support\ColorPalette::rgb($companyPalette['primary'])) }};
+                --bs-secondary: {{ $companyPalette['secondary'] }};
+                --bs-secondary-rgb: {{ str_replace(' ', ', ', \App\Support\ColorPalette::rgb($companyPalette['secondary'])) }};
+            }
+            [data-theme="posdark"] {
+                --primary: {{ \App\Support\ColorPalette::rgb($companyPalette['primary_dark']) }};
+                --primary-hover: {{ \App\Support\ColorPalette::rgb($companyPalette['primary_hover']) }};
+                --secondary: {{ \App\Support\ColorPalette::rgb($companyPalette['secondary']) }};
+                --accent: {{ \App\Support\ColorPalette::rgb($companyPalette['accent']) }};
+                --bs-primary: {{ $companyPalette['primary_dark'] }};
+                --bs-primary-rgb: {{ str_replace(' ', ', ', \App\Support\ColorPalette::rgb($companyPalette['primary_dark'])) }};
+            }
+
+            /* Los controles Bootstrap conservaban tonos fijos; estas reglas usan la paleta de la empresa. */
+            .btn-primary,
+            .btn.btn-primary,
+            .btn-success,
+            .btn.btn-success {
+                --bs-btn-bg: rgb(var(--primary));
+                --bs-btn-border-color: rgb(var(--primary));
+                --bs-btn-hover-bg: rgb(var(--primary-hover));
+                --bs-btn-hover-border-color: rgb(var(--primary-hover));
+                --bs-btn-active-bg: rgb(var(--primary-hover));
+                --bs-btn-active-border-color: rgb(var(--primary-hover));
+                background-color: rgb(var(--primary));
+                border-color: rgb(var(--primary));
+            }
+
+            .btn-primary:hover,
+            .btn-primary:focus,
+            .btn.btn-primary:hover,
+            .btn.btn-primary:focus,
+            .btn-success:hover,
+            .btn-success:focus,
+            .btn.btn-success:hover,
+            .btn.btn-success:focus {
+                background-color: rgb(var(--primary-hover));
+                border-color: rgb(var(--primary-hover));
+            }
+
+            .btn-outline-primary {
+                --bs-btn-color: rgb(var(--primary));
+                --bs-btn-border-color: rgb(var(--primary));
+                --bs-btn-hover-bg: rgb(var(--primary));
+                --bs-btn-hover-border-color: rgb(var(--primary));
+            }
+
+            .btn-outline:not(.btn-outline-danger):not(.btn-outline-warning) {
+                color: rgb(var(--primary));
+                border-color: rgb(var(--primary) / .52);
+            }
+
+            .btn-outline:not(.btn-outline-danger):not(.btn-outline-warning):hover {
+                color: #fff;
+                background-color: rgb(var(--primary));
+                border-color: rgb(var(--primary));
+            }
+
+            .edit-icon {
+                display: inline-grid;
+                width: 1.8rem;
+                height: 1.8rem;
+                place-items: center;
+                color: rgb(var(--primary));
+                border-radius: .45rem;
+                text-decoration: none;
+                transition: color .15s ease, background-color .15s ease, transform .15s ease;
+            }
+
+            .edit-icon:hover,
+            .edit-icon:focus-visible {
+                color: rgb(var(--primary-hover));
+                background: rgb(var(--primary) / .12);
+                transform: translateY(-1px);
+                outline: 0;
+            }
+
+            .delete-icon {
+                display: inline-grid;
+                width: 1.8rem;
+                height: 1.8rem;
+                place-items: center;
+                color: rgb(var(--error));
+                border: 0;
+                border-radius: .45rem;
+                background: transparent;
+                cursor: pointer;
+                transition: color .15s ease, background-color .15s ease, transform .15s ease;
+            }
+
+            .delete-icon:hover,
+            .delete-icon:focus-visible {
+                color: rgb(185 28 28);
+                background: rgb(var(--error) / .12);
+                transform: translateY(-1px);
+                outline: 0;
+            }
+
+            /* El modo oscuro añade reglas más específicas; deben conservar la marca elegida. */
+            body.dark-mode .btn-primary,
+            body.dark-mode .btn.btn-primary,
+            body.dark-mode .btn-success,
+            body.dark-mode .btn.btn-success {
+                color: #fff !important;
+                background: rgb(var(--primary)) !important;
+                border-color: rgb(var(--primary)) !important;
+            }
+
+            body.dark-mode .btn-primary:hover,
+            body.dark-mode .btn-primary:focus,
+            body.dark-mode .btn.btn-primary:hover,
+            body.dark-mode .btn.btn-primary:focus,
+            body.dark-mode .btn-success:hover,
+            body.dark-mode .btn-success:focus,
+            body.dark-mode .btn.btn-success:hover,
+            body.dark-mode .btn.btn-success:focus {
+                color: #fff !important;
+                background: rgb(var(--primary-hover)) !important;
+                border-color: rgb(var(--primary-hover)) !important;
+            }
+
+            body.dark-mode .btn-outline:not(.btn-outline-danger):not(.btn-outline-warning) {
+                color: rgb(var(--primary)) !important;
+                background: transparent !important;
+                border-color: rgb(var(--primary) / .72) !important;
+            }
+
+            body.dark-mode .btn-outline:not(.btn-outline-danger):not(.btn-outline-warning):hover,
+            body.dark-mode .btn-outline:not(.btn-outline-danger):not(.btn-outline-warning):focus {
+                color: #fff !important;
+                background: rgb(var(--primary)) !important;
+                border-color: rgb(var(--primary)) !important;
+            }
+
+            body.dark-mode .edit-icon:hover,
+            body.dark-mode .edit-icon:focus-visible {
+                color: rgb(var(--primary)) !important;
+                background: rgb(var(--primary) / .18);
+            }
+
+            body.dark-mode .delete-icon:hover,
+            body.dark-mode .delete-icon:focus-visible {
+                color: rgb(254 202 202);
+                background: rgb(var(--error) / .2);
+            }
+
+            .input:focus,
+            .select:focus,
+            .textarea:focus,
+            .form-control:focus,
+            .form-select:focus {
+                border-color: rgb(var(--primary));
+                box-shadow: 0 0 0 3px rgb(var(--primary) / .16);
+            }
+        </style>
     </head>
     <body class="layout-fixed sidebar-expand-lg bg-body-tertiary app-soft-bg is-boot-loading">
         @php
-            $business = \App\Models\Setting::getValue('business', []);
+            $business = \App\Models\Setting::businessProfile();
             $logoUrl = $business['logo_url'] ?? null;
             $businessName = $business['name'] ?? config('app.name', 'Punto de venta');
             $user = Auth::user();
@@ -174,7 +344,7 @@
                 <div class="sidebar-brand">
                     <a href="{{ route('dashboard') }}" class="brand-link">
                         <x-application-logo :logo-url="$logoUrl" :size="34" class="brand-image opacity-90 shadow-sm" />
-                        <span class="brand-text fw-light">{{ $businessName }}</span>
+                        <span class="brand-text fw-light" title="{{ $businessName }}">{{ $businessName }}</span>
                     </a>
                 </div>
 
@@ -182,10 +352,10 @@
                     <nav class="mt-2">
                         <ul class="nav sidebar-menu flex-column" data-lte-toggle="treeview" role="menu" data-accordion="false">
                             @php
-                                $salesMenuOpen = request()->routeIs('pos.*') || request()->routeIs('sales.*') || request()->routeIs('cash-register.*') || request()->routeIs('returns.*') || request()->routeIs('purchases.*') || request()->routeIs('restaurant.*');
+                                $salesMenuOpen = request()->routeIs('pos.*') || request()->routeIs('sales.*') || request()->routeIs('cash-register.*') || request()->routeIs('returns.*') || request()->routeIs('purchases.*') || request()->routeIs('appointments.*') || request()->routeIs('restaurant.*');
                                 $catalogMenuOpen = request()->is('products*') || request()->is('categories*') || request()->is('customers*') || request()->is('branches*');
                                 $opsMenuOpen = request()->is('inventory*') || request()->routeIs('reports.*');
-                                $securityMenuOpen = request()->is('security/users*') || request()->is('security/roles*') || request()->is('settings*') || request()->routeIs('admin.implementation-progress');
+                                $securityMenuOpen = request()->is('security/users*') || request()->is('security/roles*') || request()->is('settings*') || request()->is('taxes*');
                                 $accountingMenuOpen = request()->is('accounting/accounts*') || request()->is('accounting/expenses*') || request()->is('accounting/receivables*') || request()->is('accounting/payables*') || request()->is('accounting/opening-balances*') || request()->is('accounting/entries*') || request()->is('accounting/income-statement*') || request()->is('accounting/close-period*');
                                 $ecommerceMenuOpen = request()->is('ecommerce/orders*');
                                 $optometryMenuOpen = request()->routeIs('optometry.*');
@@ -199,7 +369,7 @@
                                 </a>
                             </li>
 
-                            @canany(['create_sale', 'open_cash_register', 'process_return', 'manage_purchases', 'manage_restaurant', 'manage_restaurant_kitchen'])
+                            @canany(['create_sale', 'open_cash_register', 'process_return', 'manage_purchases', 'manage_appointments', 'manage_restaurant', 'manage_restaurant_kitchen'])
                                 <li class="nav-header">FLUJO DIARIO</li>
                                 <li class="nav-item has-treeview {{ $salesMenuOpen ? 'menu-open' : '' }}">
                                     <a href="#" class="nav-link {{ $salesMenuOpen ? 'active' : '' }}">
@@ -223,6 +393,14 @@
                                                 <a href="{{ route('sales.index') }}" class="nav-link {{ request()->routeIs('sales.*') ? 'active' : '' }}">
                                                     <i class="nav-icon fa-regular fa-circle"></i>
                                                     <p>Facturas</p>
+                                                </a>
+                                            </li>
+                                        @endcan
+                                        @can('manage_appointments')
+                                            <li class="nav-item">
+                                                <a href="{{ route('appointments.index') }}" class="nav-link {{ request()->routeIs('appointments.*') ? 'active' : '' }}">
+                                                    <i class="nav-icon fa-regular fa-calendar"></i>
+                                                    <p>Agenda de citas</p>
                                                 </a>
                                             </li>
                                         @endcan
@@ -383,7 +561,7 @@
                                 </li>
                             @endcanany
 
-                            @canany(['manage_inventory', 'view_reports'])
+                            @canany(['manage_inventory', 'view_reports', 'view_barber_reports'])
                                 <li class="nav-header">CONTROL</li>
                                 <li class="nav-item has-treeview {{ $opsMenuOpen ? 'menu-open' : '' }}">
                                     <a href="#" class="nav-link {{ $opsMenuOpen ? 'active' : '' }}">
@@ -409,9 +587,17 @@
                                         @endcan
                                         @can('view_reports')
                                             <li class="nav-item">
-                                                <a href="{{ route('reports.index') }}" class="nav-link {{ request()->routeIs('reports.*') ? 'active' : '' }}">
+                                                <a href="{{ route('reports.index') }}" class="nav-link {{ request()->routeIs('reports.index') ? 'active' : '' }}">
                                                     <i class="nav-icon fa-regular fa-circle"></i>
                                                     <p>Reportes</p>
+                                                </a>
+                                            </li>
+                                        @endcan
+                                        @can('view_barber_reports')
+                                            <li class="nav-item">
+                                                <a href="{{ route('reports.barbers') }}" class="nav-link {{ request()->routeIs('reports.barbers') ? 'active' : '' }}">
+                                                    <i class="nav-icon fa-regular fa-circle"></i>
+                                                    <p>Reporte de cortes</p>
                                                 </a>
                                             </li>
                                         @endcan
@@ -515,9 +701,9 @@
                                                 </a>
                                             </li>
                                             <li class="nav-item">
-                                                <a href="{{ route('admin.implementation-progress') }}" class="nav-link {{ request()->routeIs('admin.implementation-progress') ? 'active' : '' }}">
+                                                <a href="{{ route('taxes.index') }}" class="nav-link {{ request()->is('taxes*') ? 'active' : '' }}">
                                                     <i class="nav-icon fa-regular fa-circle"></i>
-                                                    <p>Progreso multiempresa</p>
+                                                    <p>Impuestos</p>
                                                 </a>
                                             </li>
                                         @endcan
@@ -561,7 +747,6 @@
                                 'security.users.index',
                                 'security.roles.index',
                                 'settings.edit',
-                                'admin.implementation-progress',
                                 'products.index',
                                 'categories.index',
                                 'customers.index',

@@ -4,12 +4,14 @@ namespace App\Services;
 
 use App\Models\Branch;
 use App\Models\CashRegisterSession;
+use App\Models\Appointment;
 use App\Models\MedicalOrder;
 use App\Models\Payment;
 use App\Models\Product;
 use App\Models\Sale;
 use App\Models\SaleItem;
 use App\Models\Setting;
+use App\Models\User;
 use App\Support\UnitConverter;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -23,6 +25,7 @@ class SaleService
             $branchId = (int) $payload['branch_id'];
             $companyId = Branch::withoutGlobalScopes()->whereKey($branchId)->value('company_id');
             $medicalOrder = null;
+            $appointment = null;
             $cashSession = CashRegisterSession::query()
                 ->where('branch_id', $branchId)
                 ->where('user_id', $userId)
@@ -40,6 +43,30 @@ class SaleService
                 throw ValidationException::withMessages([
                     'items' => 'La venta debe tener al menos un producto.',
                 ]);
+            }
+
+            if (! empty($payload['appointment_id'])) {
+                $appointment = Appointment::query()->lockForUpdate()->find((int) $payload['appointment_id']);
+                $appointment?->authorizeManagementBy(User::query()->findOrFail($userId));
+                if (! $appointment || ! $appointment->canBeInvoiced() || $appointment->sale_id) {
+                    throw ValidationException::withMessages([
+                        'appointment_id' => 'La cita no está disponible para facturar.',
+                    ]);
+                }
+                if ((int) $appointment->branch_id !== $branchId || (int) $appointment->customer_id !== (int) $payload['customer_id']) {
+                    throw ValidationException::withMessages([
+                        'appointment_id' => 'La cita no corresponde a la sucursal o al cliente seleccionado.',
+                    ]);
+                }
+                $soldProductIds = collect($items)->map(fn (array $item) => (int) ($item['product_id'] ?? 0));
+                if ($appointment->billableServices()->pluck('id')->diff($soldProductIds)->isNotEmpty()) {
+                    throw ValidationException::withMessages([
+                        'appointment_id' => 'La venta debe incluir todos los servicios asignados en la cita.',
+                    ]);
+                }
+                if ($appointment->status !== Appointment::STATUS_COMPLETED) {
+                    $appointment->update(['status' => Appointment::STATUS_COMPLETED]);
+                }
             }
 
             $allowNegative = (bool) (Setting::getValue('business')['allow_negative_stock'] ?? false);
@@ -159,24 +186,29 @@ class SaleService
             $discountTotal = round($discountTotal + min($globalDiscount, $subtotal), 2);
             $total = round(max(0, $subtotal - $discountTotal + $taxTotal), 2);
 
-            $payments = collect($payload['payments']);
+            $payments = collect($payload['payments'])->map(function (array $payment): array {
+                $payment['amount'] = round((float) $payment['amount'], 2);
+
+                return $payment;
+            });
             $creditTotal = round((float) $payments->where('method', 'credit')->sum('amount'), 2);
             $nonCreditPaidTotal = round((float) $payments->where('method', '!=', 'credit')->sum('amount'), 2);
+            $cashTendered = round((float) $payments->where('method', 'cash')->sum('amount'), 2);
             $coveredTotal = round($nonCreditPaidTotal + $creditTotal, 2);
+            $changeTotal = round(max(0, $nonCreditPaidTotal - $total), 2);
 
             if (($coveredTotal + 0.0001) < $total) {
                 throw ValidationException::withMessages([
                     'payments' => 'El pago mas credito es insuficiente.',
                 ]);
             }
-            if ($coveredTotal > ($total + 0.0001)) {
+            if ($coveredTotal > $total && ($creditTotal > 0 || $changeTotal > $cashTendered)) {
                 throw ValidationException::withMessages([
                     'payments' => 'El pago mas credito no puede superar el total.',
                 ]);
             }
 
             $paidTotal = min($nonCreditPaidTotal, $total);
-            $changeTotal = max(0, $nonCreditPaidTotal - $total);
             $balanceTotal = round(max(0, $total - $paidTotal), 2);
 
             $lastNumber = DB::table('sales')
@@ -260,12 +292,23 @@ class SaleService
                 );
             }
 
+            $changeRemaining = $changeTotal;
             foreach ($payments as $payment) {
+                $amount = $payment['amount'];
+                if ($payment['method'] === 'cash') {
+                    $changeForPayment = min($amount, $changeRemaining);
+                    $changeRemaining = round($changeRemaining - $changeForPayment, 2);
+                    $amount = round($amount - $changeForPayment, 2);
+                }
+                if ($amount <= 0) {
+                    continue;
+                }
+
                 Payment::query()->create([
                     'company_id' => $companyId,
                     'sale_id' => $sale->id,
                     'method' => $payment['method'],
-                    'amount' => $payment['amount'],
+                    'amount' => $amount,
                     'reference' => $payment['reference'] ?? null,
                     'paid_at' => now(),
                 ]);
@@ -277,10 +320,7 @@ class SaleService
                 userId: $userId
             );
 
-            $cashAmount = (float) $payments
-                ->where('method', 'cash')
-                ->sum('amount');
-            $cashNet = max(0, $cashAmount - $changeTotal);
+            $cashNet = round($cashTendered - $changeTotal, 2);
 
             if ($cashNet > 0) {
                 $notes = 'Venta Punto de venta - efectivo';
@@ -301,6 +341,9 @@ class SaleService
                 $medicalOrder->update([
                     'status' => MedicalOrder::STATUS_USED,
                 ]);
+            }
+            if ($appointment) {
+                $appointment->update(['sale_id' => $sale->id]);
             }
 
             return $sale->load(['items', 'payments', 'customer', 'user', 'branch']);

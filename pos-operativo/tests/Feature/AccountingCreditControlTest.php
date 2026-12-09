@@ -68,6 +68,9 @@ class AccountingCreditControlTest extends TestCase
         ]);
         $this->assertDatabaseCount('journal_entries', 2);
 
+        $this->get(route('sales.show', $sale))->assertOk()
+            ->assertSeeInOrder(['Crédito otorgado', '$9.60', '>Pagos<', 'Efectivo', '$2.00', 'Transferencia', '$9.60'], false);
+
         $collectionEntry = JournalEntry::query()
             ->where('entry_number', 'like', 'RC-%')
             ->first();
@@ -179,6 +182,14 @@ class AccountingCreditControlTest extends TestCase
         ])->assertRedirect(route('accounting.receivables.index'));
 
         $payment = $sale->payments()->where('reference', 'TRX-VOID-1')->firstOrFail();
+        $credit = $sale->payments()->where('method', 'credit')->firstOrFail();
+
+        $this->get(route('accounting.receivables.index'))->assertOk()
+            ->assertDontSee(route('accounting.receivables.payments.void', [$sale, $credit]));
+        $this->post(route('accounting.receivables.payments.void', [$sale, $credit]), [
+            'reason' => 'El crédito no es un abono',
+        ])->assertSessionHasErrors('reason');
+        $this->assertNull($credit->fresh()->voided_at);
 
         $this->actingAs($user)->post(route('accounting.receivables.payments.void', [$sale, $payment]), [
             'reason' => 'Error de recaudo',
@@ -191,12 +202,18 @@ class AccountingCreditControlTest extends TestCase
         $this->assertEquals($user->id, $payment->voided_by_user_id);
         $this->assertSame('Error de recaudo', $payment->void_reason);
 
-        $expectedPaid = (float) $sale->payments()->whereNull('voided_at')->sum('amount');
+        $expectedPaid = 2.0;
         $this->assertEquals(round($expectedPaid, 2), round((float) $sale->paid_total, 2));
         $expectedStatus = round((float) $sale->total - $expectedPaid, 2) > 0
             ? Sale::STATUS_PENDING
             : Sale::STATUS_PAID;
         $this->assertSame($expectedStatus, $sale->status);
+        $this->get(route('reports.index'))
+            ->assertOk()
+            ->assertViewHas('financedTotal', 9.60)
+            ->assertViewHas('salesByPayment', fn ($rows) => $rows->count() === 1
+                && $rows->first()->method === 'cash'
+                && (float) $rows->first()->total === $expectedPaid);
 
         $voidEntry = JournalEntry::query()
             ->where('entry_number', 'like', 'ARC-%')

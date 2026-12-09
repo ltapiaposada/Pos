@@ -2,7 +2,9 @@
 
 namespace App\Http\Requests;
 
+use App\Support\OperationalAccess;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class RolePermissionRequest extends FormRequest
 {
@@ -15,7 +17,7 @@ class RolePermissionRequest extends FormRequest
     {
         return [
             'permissions' => ['nullable', 'array'],
-            'permissions.*' => ['string', 'exists:permissions,name'],
+            'permissions.*' => ['string', Rule::in(OperationalAccess::permissions()->pluck('name')->all())],
         ];
     }
 }

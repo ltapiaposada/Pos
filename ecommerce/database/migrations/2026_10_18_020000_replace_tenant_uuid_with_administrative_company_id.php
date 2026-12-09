@@ -61,7 +61,9 @@ return new class extends Migration
         }
 
         Schema::table('ecommerce_storefronts', fn (Blueprint $table) => $table->index('company_id'));
-        Schema::table('ecommerce_catalog_products', fn (Blueprint $table) => $table->unique(['company_id', 'pos_product_id']));
+        if (Schema::hasTable('ecommerce_catalog_products')) {
+            Schema::table('ecommerce_catalog_products', fn (Blueprint $table) => $table->unique(['company_id', 'pos_product_id']));
+        }
         Schema::table('ecommerce_customer_profiles', fn (Blueprint $table) => $table->unique(['company_id', 'keycloak_subject']));
         Schema::table('ecommerce_checkout_orders', fn (Blueprint $table) => $table->index(['company_id', 'status']));
     }

@@ -87,7 +87,7 @@
                             </p>
                         </div>
                         <div class="mt-3">
-                            <a href="{{ route('security.users.edit', $user) }}" class="btn btn-outline btn-xs">Editar</a>
+                            <a href="{{ route('security.users.edit', $user) }}" class="edit-icon" aria-label="Editar" title="Editar"><i class="fa-solid fa-pen" aria-hidden="true"></i></a>
                         </div>
                     </article>
                 @empty
@@ -121,7 +121,7 @@
                                     }}
                                 </td>
                                 <td class="text-right">
-                                    <a href="{{ route('security.users.edit', $user) }}" class="btn btn-outline btn-xs">Editar</a>
+                                    <a href="{{ route('security.users.edit', $user) }}" class="edit-icon" aria-label="Editar" title="Editar"><i class="fa-solid fa-pen" aria-hidden="true"></i></a>
                                 </td>
                             </tr>
                         @empty

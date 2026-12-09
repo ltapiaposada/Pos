@@ -37,7 +37,7 @@
                             <td class="text-right">
                                 <div class="actions justify-end">
                                     <a href="{{ route('optometry.records.show', $record) }}" class="btn btn-outline-primary btn-xs">Ver</a>
-                                    <a href="{{ route('optometry.records.edit', $record) }}" class="btn btn-outline btn-xs">Editar</a>
+                                    <a href="{{ route('optometry.records.edit', $record) }}" class="edit-icon" aria-label="Editar" title="Editar"><i class="fa-solid fa-pen" aria-hidden="true"></i></a>
                                 </div>
                             </td>
                         </tr>

@@ -19,25 +19,6 @@ return new class extends Migration
             $table->timestamps();
         });
 
-        Schema::create('ecommerce_catalog_products', function (Blueprint $table) {
-            $table->id();
-            $table->unsignedBigInteger('company_id');
-            $table->unsignedBigInteger('pos_product_id');
-            $table->string('name');
-            $table->string('sku', 100)->nullable();
-            $table->text('description')->nullable();
-            $table->string('image_url')->nullable();
-            $table->decimal('price', 12, 2);
-            $table->string('currency', 10);
-            $table->decimal('tax_rate', 8, 2)->default(0);
-            $table->decimal('stock', 14, 3)->nullable();
-            $table->boolean('is_active')->default(true);
-            $table->json('payload')->nullable();
-            $table->timestamp('synced_at')->nullable();
-            $table->timestamps();
-            $table->unique(['company_id', 'pos_product_id']);
-        });
-
         Schema::create('ecommerce_customer_profiles', function (Blueprint $table) {
             $table->id();
             $table->unsignedBigInteger('company_id');
@@ -47,7 +28,7 @@ return new class extends Migration
             $table->string('phone', 32)->nullable();
             $table->string('address')->nullable();
             $table->timestamps();
-            $table->unique(['company_id', 'keycloak_subject']);
+            $table->unique(['company_id', 'keycloak_subject'], 'ec_profile_company_subject_uq');
         });
 
         Schema::create('ecommerce_checkout_orders', function (Blueprint $table) {
@@ -62,7 +43,7 @@ return new class extends Migration
             $table->json('request_payload');
             $table->json('pos_response')->nullable();
             $table->timestamps();
-            $table->index(['company_id', 'status']);
+            $table->index(['company_id', 'status'], 'ec_checkout_company_status_ix');
         });
 
         Schema::create('ecommerce_inbound_events', function (Blueprint $table) {
@@ -80,7 +61,6 @@ return new class extends Migration
         Schema::dropIfExists('ecommerce_inbound_events');
         Schema::dropIfExists('ecommerce_checkout_orders');
         Schema::dropIfExists('ecommerce_customer_profiles');
-        Schema::dropIfExists('ecommerce_catalog_products');
         Schema::dropIfExists('ecommerce_storefronts');
     }
 };

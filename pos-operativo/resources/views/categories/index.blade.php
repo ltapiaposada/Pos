@@ -21,11 +21,11 @@
                         <p class="text-sm font-semibold">{{ $category->name }}</p>
                         <p class="mt-1 text-xs text-base-content/60">Padre: {{ $category->parent?->name ?? '-' }}</p>
                         <div class="mt-3 actions">
-                            <a href="{{ route('categories.edit', $category) }}" class="btn btn-outline-primary btn-xs">Editar</a>
+                            <a href="{{ route('categories.edit', $category) }}" class="edit-icon" aria-label="Editar" title="Editar"><i class="fa-solid fa-pen" aria-hidden="true"></i></a>
                             <form action="{{ route('categories.destroy', $category) }}" method="POST" class="inline">
                                 @csrf
                                 @method('DELETE')
-                                <button class="btn btn-outline-danger btn-xs" data-confirm="Eliminar categoria?">Eliminar</button>
+                                <button class="delete-icon" data-confirm="Eliminar categoria?" aria-label="Eliminar categoría" title="Eliminar categoría"><i class="fa-solid fa-trash" aria-hidden="true"></i></button>
                             </form>
                         </div>
                     </article>
@@ -50,11 +50,11 @@
                                 <td>{{ $category->parent?->name ?? '-' }}</td>
                                 <td class="text-right">
                                     <div class="actions">
-                                        <a href="{{ route('categories.edit', $category) }}" class="btn btn-outline-primary btn-xs">Editar</a>
+                                        <a href="{{ route('categories.edit', $category) }}" class="edit-icon" aria-label="Editar" title="Editar"><i class="fa-solid fa-pen" aria-hidden="true"></i></a>
                                         <form action="{{ route('categories.destroy', $category) }}" method="POST" class="inline">
                                             @csrf
                                             @method('DELETE')
-                                            <button class="btn btn-outline-danger btn-xs" data-confirm="Eliminar categoria?">Eliminar</button>
+                                            <button class="delete-icon" data-confirm="Eliminar categoria?" aria-label="Eliminar categoría" title="Eliminar categoría"><i class="fa-solid fa-trash" aria-hidden="true"></i></button>
                                         </form>
                                     </div>
                                 </td>

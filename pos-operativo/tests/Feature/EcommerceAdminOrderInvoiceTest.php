@@ -8,11 +8,70 @@ use App\Models\JournalEntry;
 use App\Models\Sale;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
 class EcommerceAdminOrderInvoiceTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_cash_on_delivery_keeps_delivery_separate_from_collection(): void
+    {
+        $this->seed();
+        $admin = User::query()->where('email', 'admin@pos.test')->firstOrFail();
+        $customer = Customer::query()->firstOrFail();
+        $order = Sale::query()->create([
+            'company_id' => $admin->company_id,
+            'branch_id' => $admin->branch_id,
+            'user_id' => $admin->id,
+            'customer_id' => $customer->id,
+            'sale_number' => 999003,
+            'status' => Sale::STATUS_PENDING,
+            'order_source' => Sale::SOURCE_ECOMMERCE,
+            'subtotal' => 40000,
+            'total' => 40000,
+            'currency' => 'COP',
+            'sold_at' => now(),
+        ]);
+        $placeholder = $order->payments()->create([
+            'method' => 'contraentrega', 'amount' => 40000, 'paid_at' => now(),
+        ]);
+        $collect = route('accounting.receivables.collect', $order);
+
+        $this->actingAs($admin);
+        $this->patch(route('ecommerce-admin.orders.status', $order), ['status' => Sale::STATUS_PAID])
+            ->assertSessionHasErrors('status');
+        $this->patch(route('ecommerce-admin.orders.status', $order), ['status' => Sale::STATUS_DELIVERED])
+            ->assertSessionHasNoErrors();
+        $this->assertEquals(0, $order->fresh()->paid_total);
+        $this->post($collect, ['method' => 'transfer', 'amount' => 40000])->assertNotFound();
+
+        $this->post(route('ecommerce-admin.orders.invoice', $order))->assertSessionHasNoErrors();
+        $this->assertDatabaseCount('journal_entries', 1);
+        // Reproduce the paid total that the old delivery flow wrote without receiving money.
+        $order->update(['paid_total' => 40000]);
+        $this->get(route('accounting.receivables.index'))->assertOk()->assertSee($collect)
+            ->assertDontSee(route('accounting.receivables.payments.void', [$order, $placeholder]));
+        $this->get(route('reports.index'))->assertOk()
+            ->assertViewHas('collectionsTotal', 0.0);
+
+        $this->post($collect, ['method' => 'transfer', 'amount' => 12000])->assertSessionHasNoErrors();
+        $this->assertSame(28000.0, $order->fresh()->outstandingAmount());
+        $this->assertEquals(12000, $order->fresh()->paid_total);
+        $this->post($collect, ['method' => 'transfer', 'amount' => 28000])->assertSessionHasNoErrors();
+        $this->assertSame(0.0, $order->fresh()->outstandingAmount());
+        $this->assertSame(Sale::STATUS_DELIVERED, $order->fresh()->status);
+        $this->assertDatabaseCount('journal_entries', 3);
+        $this->get(route('accounting.receivables.index'))->assertOk()->assertDontSee($collect);
+        $this->get(route('reports.index'))->assertOk()->assertViewHas('collectionsTotal', 40000.0);
+
+        $collection = $order->receivablePayments()->latest('id')->firstOrFail();
+        $this->post(route('accounting.receivables.payments.void', [$order, $collection]), [
+            'reason' => 'Reversión de recaudo de prueba',
+        ])->assertSessionHasNoErrors();
+        $this->assertSame(28000.0, $order->fresh()->outstandingAmount());
+        $this->assertSame(Sale::STATUS_DELIVERED, $order->fresh()->status);
+    }
 
     public function test_admin_can_convert_ecommerce_order_to_invoice_and_see_it_in_sales_index(): void
     {
@@ -128,6 +187,7 @@ class EcommerceAdminOrderInvoiceTest extends TestCase
     public function test_admin_can_mark_order_as_paid_and_then_convert_it_to_invoice(): void
     {
         $this->seed();
+        Http::fake(['*/api/internal/v1/events/pos' => Http::response()]);
 
         $admin = User::query()->where('email', 'admin@pos.test')->firstOrFail();
         $branch = Branch::query()->firstOrFail();
@@ -139,6 +199,7 @@ class EcommerceAdminOrderInvoiceTest extends TestCase
             'customer_id' => $customer->id,
             'cash_register_session_id' => null,
             'sale_number' => 999003,
+            'external_order_uuid' => '0ad7922d-9469-4fa1-8dfe-e2ead2efe933',
             'status' => Sale::STATUS_PENDING,
             'order_source' => Sale::SOURCE_ECOMMERCE,
             'subtotal' => 100,
@@ -169,6 +230,9 @@ class EcommerceAdminOrderInvoiceTest extends TestCase
         $order->refresh();
         $this->assertSame(Sale::STATUS_PAID, $order->status);
         $this->assertEquals(119.0, (float) $order->paid_total);
+        Http::assertSent(fn ($request) => $request['event_type'] === 'pos.order.status_changed'
+            && $request['payload']['external_order_uuid'] === $order->external_order_uuid
+            && $request['payload']['status'] === Sale::STATUS_PAID);
 
         $this->actingAs($admin)
             ->post(route('ecommerce-admin.orders.invoice', $order))

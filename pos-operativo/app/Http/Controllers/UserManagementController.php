@@ -9,8 +9,7 @@ use App\Support\CompanyContext;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
-use Spatie\Permission\Models\Permission;
-use Spatie\Permission\Models\Role;
+use App\Support\OperationalAccess;
 
 class UserManagementController extends Controller
 {
@@ -66,7 +65,7 @@ class UserManagementController extends Controller
 
         $users = $query->paginate(20)->withQueryString();
         $branches = Branch::query()->orderBy('name')->get(['id', 'name']);
-        $roles = Role::query()->orderBy('name')->get(['id', 'name']);
+        $roles = OperationalAccess::roles()->orderBy('name')->get(['id', 'name']);
 
         return view('security.users.index', compact('users', 'branches', 'roles', 'sort', 'dir'));
     }
@@ -74,8 +73,8 @@ class UserManagementController extends Controller
     public function create()
     {
         $branches = Branch::query()->orderBy('name')->get(['id', 'name']);
-        $roles = Role::query()->orderBy('name')->get(['id', 'name']);
-        $permissions = Permission::query()->orderBy('name')->get(['id', 'name']);
+        $roles = OperationalAccess::roles()->orderBy('name')->get(['id', 'name']);
+        $permissions = OperationalAccess::permissions()->orderBy('name')->get(['id', 'name']);
 
         return view('security.users.create', compact('branches', 'roles', 'permissions'));
     }
@@ -98,7 +97,7 @@ class UserManagementController extends Controller
             'password' => $payload['password'],
         ]);
 
-        $user->syncRoles($payload['roles'] ?? []);
+        $user->syncRoles(OperationalAccess::roles()->whereIn('name', $payload['roles'] ?? [])->get());
         $user->syncPermissions($payload['permissions'] ?? []);
 
         return redirect()->route('security.users.index')->with('status', 'Usuario creado.');
@@ -112,8 +111,8 @@ class UserManagementController extends Controller
 
         $user->load(['roles', 'permissions']);
         $branches = Branch::query()->orderBy('name')->get(['id', 'name']);
-        $roles = Role::query()->orderBy('name')->get(['id', 'name']);
-        $permissions = Permission::query()->orderBy('name')->get(['id', 'name']);
+        $roles = OperationalAccess::roles()->orderBy('name')->get(['id', 'name']);
+        $permissions = OperationalAccess::permissions()->orderBy('name')->get(['id', 'name']);
 
         return view('security.users.edit', compact('user', 'branches', 'roles', 'permissions'));
     }
@@ -144,8 +143,9 @@ class UserManagementController extends Controller
         }
 
         $user->update($data);
-        $user->syncRoles($payload['roles'] ?? []);
-        $user->syncPermissions($payload['permissions'] ?? []);
+        $user->syncRoles(OperationalAccess::roles()->whereIn('name', $payload['roles'] ?? [])->get());
+        $retained = $user->permissions->pluck('name')->diff(OperationalAccess::permissions()->pluck('name'));
+        $user->syncPermissions($retained->merge($payload['permissions'] ?? [])->all());
 
         return redirect()->route('security.users.index')->with('status', 'Usuario actualizado.');
     }

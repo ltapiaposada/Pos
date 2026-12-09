@@ -60,11 +60,16 @@ class CashRegisterService
             'movements' => $movements,
             'cash_in' => $cashIn,
             'cash_out' => $cashOut,
-            'expected_amount' => round((float) $session->opening_amount + $cashIn - $cashOut, 2),
+            'expected_amount' => $this->expectedAmount($session, $cashIn, $cashOut),
             'by_category' => $movements
                 ->groupBy('category')
                 ->map(fn ($items) => round((float) $items->sum(fn (CashMovement $movement) => $movement->type === 'IN' ? $movement->amount : -$movement->amount), 2)),
         ];
+    }
+
+    public function expectedAmount(CashRegisterSession $session, float $cashIn, float $cashOut): float
+    {
+        return round((float) $session->opening_amount + $cashIn - $cashOut, 2);
     }
 
     public function close(CashRegisterSession $session, float $closingAmount, ?string $differenceReason = null): CashRegisterSession
@@ -99,6 +104,10 @@ class CashRegisterService
                 'status' => 'closed',
                 'open_marker' => null,
             ]);
+
+            if ($difference !== 0.0) {
+                app(AccountingPostingService::class)->postCashRegisterDifference($session);
+            }
 
             return $session;
         });

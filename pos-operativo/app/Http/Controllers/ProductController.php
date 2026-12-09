@@ -45,7 +45,7 @@ class ProductController extends Controller
         return view('products.index', compact('products', 'status'));
     }
 
-    public function create()
+    public function create(Request $request)
     {
         $companyId = CompanyRules::currentCompanyId();
         $categories = Category::query()
@@ -72,7 +72,14 @@ class ProductController extends Controller
             ->orderBy('name')
             ->get();
 
-        return view('products.create', compact('categories', 'taxes', 'parentCandidates', 'kitComponentCandidates', 'variantAttributes'));
+        $product = new Product([
+            'product_type' => $request->query('product_type') === Product::TYPE_SERVICE
+                ? Product::TYPE_SERVICE
+                : Product::TYPE_SIMPLE,
+            'is_visible_ecommerce' => $request->boolean('is_visible_ecommerce', true),
+        ]);
+
+        return view('products.create', compact('categories', 'taxes', 'parentCandidates', 'kitComponentCandidates', 'variantAttributes', 'product'));
     }
 
     public function store(ProductRequest $request, ImageStorageService $imageStorage)

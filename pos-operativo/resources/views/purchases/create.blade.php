@@ -65,7 +65,7 @@
                                 </div>
                                 <div>
                                     <label class="text-base-content/60">Imp %</label>
-                                    <input type="number" min="0" step="0.01" x-model.number="item.tax_rate" class="input input-bordered input-sm sm:input-xs w-full">
+                                    <span x-text="`${toAmount(item.tax_rate).toFixed(2)} %`"></span>
                                 </div>
                             </div>
                             <div x-show="item.product_type === 'serialized'" class="mt-3">
@@ -163,6 +163,15 @@
                             <label class="field-label">Factura proveedor</label>
                             <input name="invoice_number" value="{{ old('invoice_number') }}" class="input input-bordered w-full">
                         </div>
+                        <div x-show="taxTotal > 0" x-cloak>
+                            <label class="field-label" for="purchase-tax-treatment">Tratamiento del IVA</label>
+                            <select id="purchase-tax-treatment" name="tax_is_recoverable" x-model="taxTreatment"
+                                :required="taxTotal > 0" :disabled="taxTotal <= 0" class="select select-bordered w-full">
+                                <option value="">Selecciona el tratamiento</option>
+                                <option value="1">IVA recuperable (descontable)</option>
+                                <option value="0">IVA no recuperable (costo de inventario)</option>
+                            </select>
+                        </div>
                         <div>
                             <label class="field-label">Forma de pago</label>
                             <select name="payment_method" x-model="paymentMethod" class="select select-bordered w-full" required>
@@ -185,6 +194,9 @@
                     <div class="mt-4 border-t border-base-200 pt-3 text-sm space-y-2">
                         <div class="flex justify-between"><span>Subtotal</span><span>$<span x-text="subtotal.toFixed(2)"></span></span></div>
                         <div class="flex justify-between"><span>Impuestos</span><span>$<span x-text="taxTotal.toFixed(2)"></span></span></div>
+                        <div x-show="taxTotal > 0 && taxTreatment !== ''" x-cloak class="flex justify-between">
+                            <span>Costo de inventario</span><span>$<span x-text="(taxTreatment === '1' ? subtotal : total).toFixed(2)"></span></span>
+                        </div>
                         <div class="flex justify-between font-semibold"><span>Total</span><span>$<span x-text="total.toFixed(2)"></span></span></div>
                         <div class="flex justify-between"><span>Saldo</span><span>$<span x-text="balanceTotal.toFixed(2)"></span></span></div>
                     </div>
@@ -209,6 +221,7 @@
                 showContactDropdown: false,
                 selectedProductId: '',
                 items: [],
+                taxTreatment: @js((string) old('tax_is_recoverable', '')),
                 paymentMethod: 'credit',
                 paidTotal: 0,
                 init() {
@@ -265,7 +278,7 @@
                 get taxTotal() {
                     return this.items.reduce((sum, item) => {
                         const base = this.toAmount(item.quantity) * this.toAmount(item.unit_cost);
-                        return sum + (base * (this.toAmount(item.tax_rate) / 100));
+                        return sum + Number((base * (this.toAmount(item.tax_rate) / 100)).toFixed(2));
                     }, 0);
                 },
                 get total() {
@@ -304,7 +317,7 @@
                         name: product.name,
                         sku: product.sku,
                         quantity: 1,
-                        unit_cost: this.toAmount(product.cost_price),
+                        unit_cost: this.toAmount(product.unit_cost),
                         tax_rate: this.toAmount(product.tax_rate),
                         product_type: product.product_type,
                         serial_numbers_text: '',

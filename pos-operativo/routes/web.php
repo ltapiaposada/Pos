@@ -3,7 +3,11 @@
 use App\Http\Controllers\Accounting\AccountController as AccountingAccountController;
 use App\Http\Controllers\Accounting\CreditControlController;
 use App\Http\Controllers\Accounting\ExpenseController;
+use App\Http\Controllers\Accounting\ExpensePayableController;
 use App\Http\Controllers\Accounting\JournalEntryController;
+use App\Http\Controllers\AppointmentController;
+use App\Http\Controllers\AppointmentScheduleController;
+use App\Http\Controllers\BarberReportController;
 use App\Http\Controllers\BranchController;
 use App\Http\Controllers\CashRegisterController;
 use App\Http\Controllers\CategoryController;
@@ -11,7 +15,6 @@ use App\Http\Controllers\ClinicalRecordController;
 use App\Http\Controllers\CustomerController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\EcommerceOrderManagementController;
-use App\Http\Controllers\ImplementationProgressController;
 use App\Http\Controllers\InventoryController;
 use App\Http\Controllers\MedicalOrderController;
 use App\Http\Controllers\OptometryPatientController;
@@ -27,6 +30,7 @@ use App\Http\Controllers\RestaurantTableController;
 use App\Http\Controllers\ReturnController;
 use App\Http\Controllers\RolePermissionController;
 use App\Http\Controllers\SettingController;
+use App\Http\Controllers\TaxController;
 use App\Http\Controllers\UserManagementController;
 use Illuminate\Support\Facades\Route;
 
@@ -60,11 +64,8 @@ Route::middleware(['auth', 'admin.user', 'active.subscription'])->group(function
         ->middleware('verified')
         ->name('dashboard');
 
-    Route::get('/admin/implementation-progress', [ImplementationProgressController::class, 'index'])
-        ->name('admin.implementation-progress')
-        ->middleware('permission:manage_settings');
-
     Route::resource('categories', CategoryController::class)->middleware('permission:manage_categories');
+    Route::resource('taxes', TaxController::class)->except(['show'])->middleware('permission:manage_settings');
     Route::resource('branches', BranchController::class)
         ->except(['show', 'destroy'])
         ->middleware('permission:manage_branches');
@@ -73,6 +74,37 @@ Route::middleware(['auth', 'admin.user', 'active.subscription'])->group(function
         ->middleware('permission:manage_products');
     Route::resource('products', ProductController::class)->middleware('permission:manage_products');
     Route::resource('customers', CustomerController::class)->middleware('permission:manage_customers');
+    Route::get('appointments/booking-code', [\App\Http\Controllers\AppointmentBookingCodeController::class, 'show'])
+        ->name('appointments.booking-code.show')->middleware('permission:manage_appointments');
+    Route::post('appointments/booking-code', [\App\Http\Controllers\AppointmentBookingCodeController::class, 'store'])
+        ->name('appointments.booking-code.store')->middleware('permission:manage_appointments');
+    Route::get('appointments/available-dates', [AppointmentController::class, 'availableDates'])
+        ->name('appointments.available-dates')
+        ->middleware('permission:manage_appointments');
+    Route::get('appointments/available-slots', [AppointmentController::class, 'availableSlots'])
+        ->name('appointments.available-slots')
+        ->middleware('permission:manage_appointments');
+    Route::get('appointments/schedule', [AppointmentScheduleController::class, 'edit'])
+        ->name('appointments.schedule.edit')
+        ->middleware('permission:manage_appointments');
+    Route::put('appointments/schedule', [AppointmentScheduleController::class, 'update'])
+        ->name('appointments.schedule.update')
+        ->middleware('permission:manage_appointments');
+    Route::get('appointments/unavailable-dates', [AppointmentScheduleController::class, 'unavailableDates'])
+        ->name('appointments.unavailable-dates')
+        ->middleware('permission:manage_appointments');
+    Route::put('appointments/unavailable-dates', [AppointmentScheduleController::class, 'updateUnavailableDates'])
+        ->name('appointments.unavailable-dates.update')
+        ->middleware('permission:manage_appointments');
+    Route::post('appointments/{appointment}/cancel', [AppointmentController::class, 'cancel'])
+        ->name('appointments.cancel')
+        ->middleware('permission:manage_appointments');
+    Route::post('appointments/{appointment}/invoice', [AppointmentController::class, 'invoice'])
+        ->name('appointments.invoice')
+        ->middleware(['permission:manage_appointments', 'permission:create_sale']);
+    Route::resource('appointments', AppointmentController::class)
+        ->except(['show', 'destroy'])
+        ->middleware('permission:manage_appointments');
 
     Route::prefix('security')->name('security.')->middleware('permission:manage_users')->group(function () {
         Route::get('users', [UserManagementController::class, 'index'])->name('users.index');
@@ -82,6 +114,7 @@ Route::middleware(['auth', 'admin.user', 'active.subscription'])->group(function
         Route::put('users/{user}', [UserManagementController::class, 'update'])->name('users.update');
 
         Route::get('roles', [RolePermissionController::class, 'index'])->name('roles.index');
+        Route::post('roles', [RolePermissionController::class, 'store'])->name('roles.store');
         Route::put('roles/{role}', [RolePermissionController::class, 'update'])->name('roles.update');
     });
 
@@ -132,6 +165,7 @@ Route::middleware(['auth', 'admin.user', 'active.subscription'])->group(function
         Route::get('records/{record}/edit', [ClinicalRecordController::class, 'edit'])->name('records.edit')->middleware('permission:manage_optometry_records');
         Route::put('records/{record}', [ClinicalRecordController::class, 'update'])->name('records.update')->middleware('permission:manage_optometry_records');
         Route::get('records/{record}/print', [ClinicalRecordController::class, 'print'])->name('records.print')->middleware('permission:manage_optometry_records');
+        Route::get('records/{record}/pdf', [ClinicalRecordController::class, 'pdf'])->name('records.pdf')->middleware('permission:manage_optometry_records');
 
         Route::get('orders', [MedicalOrderController::class, 'index'])->name('orders.index')->middleware('permission:manage_optometry_orders');
         Route::get('orders/create', [MedicalOrderController::class, 'create'])->name('orders.create')->middleware('permission:manage_optometry_orders');
@@ -140,6 +174,7 @@ Route::middleware(['auth', 'admin.user', 'active.subscription'])->group(function
         Route::get('orders/{order}/edit', [MedicalOrderController::class, 'edit'])->name('orders.edit')->middleware('permission:manage_optometry_orders');
         Route::put('orders/{order}', [MedicalOrderController::class, 'update'])->name('orders.update')->middleware('permission:manage_optometry_orders');
         Route::get('orders/{order}/print', [MedicalOrderController::class, 'print'])->name('orders.print')->middleware('permission:manage_optometry_orders');
+        Route::get('orders/{order}/pdf', [MedicalOrderController::class, 'pdf'])->name('orders.pdf')->middleware('permission:manage_optometry_orders');
     });
 
     Route::get('sales', [PosController::class, 'invoices'])->name('sales.index')->middleware('permission:create_sale');
@@ -147,11 +182,13 @@ Route::middleware(['auth', 'admin.user', 'active.subscription'])->group(function
     Route::get('sales/{sale}/ticket', [PosController::class, 'ticket'])->name('sales.ticket')->middleware('permission:create_sale');
 
     Route::get('cash-register', [CashRegisterController::class, 'index'])->name('cash-register.index')->middleware('permission:open_cash_register');
+    Route::get('cash-register/overview', [CashRegisterController::class, 'overview'])->name('cash-register.overview')->middleware('role:admin');
     Route::post('cash-register/open', [CashRegisterController::class, 'open'])->name('cash-register.open')->middleware('permission:open_cash_register');
     Route::post('cash-register/close', [CashRegisterController::class, 'close'])->name('cash-register.close')->middleware('permission:close_cash_register');
     Route::post('cash-register/movement', [CashRegisterController::class, 'movement'])->name('cash-register.movement')->middleware('permission:record_cash_movement');
 
     Route::get('reports', [ReportController::class, 'index'])->name('reports.index')->middleware('permission:view_reports');
+    Route::get('reports/barbers', [BarberReportController::class, 'index'])->name('reports.barbers')->middleware('permission:view_barber_reports');
     Route::prefix('ecommerce')->name('ecommerce-admin.')->middleware(['permission:manage_ecommerce_orders', 'ecommerce.access'])->group(function () {
         Route::get('orders', [EcommerceOrderManagementController::class, 'index'])->name('orders.index');
         Route::get('orders/{sale}', [EcommerceOrderManagementController::class, 'show'])->name('orders.show');
@@ -186,6 +223,8 @@ Route::middleware(['auth', 'admin.user', 'active.subscription'])->group(function
         Route::post('receivables/{sale}/collect', [CreditControlController::class, 'collectReceivable'])->name('receivables.collect');
         Route::post('receivables/{sale}/payments/{payment}/void', [CreditControlController::class, 'voidReceivablePayment'])->name('receivables.payments.void');
         Route::get('payables', [CreditControlController::class, 'payablesIndex'])->name('payables.index');
+        Route::post('payables/expenses/{expense}/pay', [ExpensePayableController::class, 'pay'])->name('payables.expenses.pay');
+        Route::post('payables/expenses/{expense}/payments/{payment}/void', [ExpensePayableController::class, 'voidPayment'])->name('payables.expenses.payments.void');
         Route::post('payables/{purchase}/pay', [CreditControlController::class, 'payPayable'])->name('payables.pay');
         Route::post('payables/{purchase}/payments/{purchasePayment}/void', [CreditControlController::class, 'voidPayablePayment'])->name('payables.payments.void');
 

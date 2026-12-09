@@ -17,6 +17,42 @@ class ExtendedProductTypesTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_product_index_uses_spanish_labels_for_product_types(): void
+    {
+        $this->seed();
+        $admin = User::where('email', 'admin@pos.test')->firstOrFail();
+
+        $this->actingAs($admin)
+            ->post(route('products.store'), [
+                'name' => 'Servicio traducible',
+                'sku' => 'SERVICE-LABEL',
+                'unit' => 'service',
+                'product_type' => Product::TYPE_SERVICE,
+                'cost_price' => 0,
+                'sale_price' => 1,
+                'is_active' => 1,
+                'is_visible_ecommerce' => 0,
+            ])
+            ->assertSessionHasNoErrors()
+            ->assertRedirect(route('products.index'));
+
+        $this->assertDatabaseHas('products', [
+            'sku' => 'SERVICE-LABEL',
+            'product_type' => Product::TYPE_SERVICE,
+        ]);
+
+        $response = $this->actingAs($admin)
+            ->get(route('products.index', ['q' => 'SERVICE-LABEL']));
+
+        $this->assertSame(1, $response->viewData('products')->total());
+
+        $response
+            ->assertOk()
+            ->assertSee('Servicio traducible')
+            ->assertSee('Servicio')
+            ->assertDontSee('>Service<', false);
+    }
+
     public function test_product_units_are_selected_from_controlled_options(): void
     {
         $this->seed();

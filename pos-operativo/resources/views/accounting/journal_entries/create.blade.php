@@ -39,9 +39,13 @@
                     <h2 class="text-sm font-semibold">Lineas</h2>
                     <button type="button" class="btn btn-outline btn-xs" id="add-line">Agregar linea</button>
                 </div>
-                @error('lines')
-                    <p class="text-xs text-error mt-1">{{ $message }}</p>
-                @enderror
+                @if ($errors->any())
+                    <ul role="alert" class="list-disc pl-5 text-sm text-error mt-1">
+                        @foreach ($errors->all() as $message)
+                            <li>{{ $message }}</li>
+                        @endforeach
+                    </ul>
+                @endif
 
                 <div id="lines-wrapper" class="mt-3 space-y-2"></div>
 

@@ -21,7 +21,7 @@ class ReturnRequest extends FormRequest
             'refund_method' => ['nullable', 'in:cash,bank'],
             'items' => ['required', 'array', 'min:1'],
             'items.*.product_id' => ['required', 'integer', CompanyRules::companyScoped('products')],
-            'items.*.quantity' => ['required', 'numeric', 'min:0'],
+            'items.*.quantity' => ['required', 'numeric', 'decimal:0,3', 'min:0'],
         ];
     }
 

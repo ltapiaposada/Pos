@@ -1,6 +1,7 @@
 @extends('layouts.admin')
 
 @section('content')
+    @php($productTypeLabels = config('security_labels.product_types', []))
     <div class="page-header">
         <div class="page-header-row">
             <div>
@@ -49,7 +50,7 @@
                             </div>
                             <div class="rounded-xl border border-base-300 bg-base-100 px-3 py-2">
                                 <p class="text-xs text-base-content/60">Tipo</p>
-                                <p class="capitalize">{{ $product->product_type ?? 'simple' }}</p>
+                                <p>{{ $productTypeLabels[$product->product_type ?? 'simple'] ?? 'Producto' }}</p>
                             </div>
                         </div>
                         <div class="mt-3 flex flex-wrap gap-2">
@@ -65,11 +66,11 @@
                         </div>
                         <div class="mt-3 actions">
                             @unless ($product->trashed())
-                                <a href="{{ route('products.edit', $product) }}" class="btn btn-outline-primary btn-xs">Editar</a>
+                                <a href="{{ route('products.edit', $product) }}" class="edit-icon" aria-label="Editar" title="Editar"><i class="fa-solid fa-pen" aria-hidden="true"></i></a>
                                 <form action="{{ route('products.destroy', $product) }}" method="POST" class="inline">
                                     @csrf
                                     @method('DELETE')
-                                    <button type="submit" class="btn btn-outline-danger btn-xs" data-confirm="¿Eliminar producto?">Eliminar</button>
+                                    <button type="submit" class="delete-icon" data-confirm="¿Eliminar producto?" aria-label="Eliminar producto" title="Eliminar producto"><i class="fa-solid fa-trash" aria-hidden="true"></i></button>
                                 </form>
                             @endunless
                         </div>
@@ -115,7 +116,7 @@
                                     @endif
                                 </td>
                                 <td>
-                                    <div class="text-sm capitalize">{{ $product->product_type ?? 'simple' }}</div>
+                                    <div class="text-sm">{{ $productTypeLabels[$product->product_type ?? 'simple'] ?? 'Producto' }}</div>
                                     @if ($product->parentProduct)
                                         <div class="text-xs text-base-content/60">Base: {{ $product->parentProduct->name }}</div>
                                     @endif
@@ -134,11 +135,11 @@
                                 <td class="text-right">
                                     <div class="actions">
                                         @unless ($product->trashed())
-                                            <a href="{{ route('products.edit', $product) }}" class="btn btn-outline-primary btn-xs">Editar</a>
+                                            <a href="{{ route('products.edit', $product) }}" class="edit-icon" aria-label="Editar" title="Editar"><i class="fa-solid fa-pen" aria-hidden="true"></i></a>
                                             <form action="{{ route('products.destroy', $product) }}" method="POST" class="inline">
                                                 @csrf
                                                 @method('DELETE')
-                                                <button type="submit" class="btn btn-outline-danger btn-xs" data-confirm="¿Eliminar producto?">Eliminar</button>
+                                                <button type="submit" class="delete-icon" data-confirm="¿Eliminar producto?" aria-label="Eliminar producto" title="Eliminar producto"><i class="fa-solid fa-trash" aria-hidden="true"></i></button>
                                             </form>
                                         @endunless
                                     </div>

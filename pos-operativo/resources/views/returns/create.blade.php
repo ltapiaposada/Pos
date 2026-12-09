@@ -10,13 +10,34 @@
         </div>
     </div>
 
+    <form action="{{ route('returns.create') }}" method="GET" class="mt-6 panel">
+        <div class="panel-body">
+            <label for="return-sale-id" class="field-label">Venta</label>
+            <div class="flex flex-wrap items-center gap-2">
+                <input id="return-sale-id" type="number" name="sale_id" min="1" list="return-recent-sales"
+                    value="{{ $saleId ?: '' }}" class="input input-bordered" placeholder="ID de la venta" required>
+                <datalist id="return-recent-sales">
+                    @foreach ($recentSales as $recentSale)
+                        <option value="{{ $recentSale->id }}">Factura #{{ $recentSale->sale_number }} · {{ $recentSale->branch?->name }} · {{ $recentSale->sold_at?->format('d/m/Y') }}</option>
+                    @endforeach
+                </datalist>
+                <button type="submit" class="btn btn-primary">Buscar venta</button>
+            </div>
+            @if ($saleId && ! $sale)
+                <p role="alert" class="mt-2 text-error">No se encontró la venta en esta empresa.</p>
+            @endif
+        </div>
+    </form>
+
+    @if ($sale)
     <form action="{{ route('returns.store') }}" method="POST" class="mt-6 panel">
         @csrf
+        <input type="hidden" name="sale_id" value="{{ $sale->id }}">
         <div class="panel-body">
             <div class="grid gap-4 sm:grid-cols-2">
                 <div>
-                    <label class="field-label">ID Venta</label>
-                    <input name="sale_id" value="{{ old('sale_id', $sale?->id) }}" class="input input-bordered w-full" required>
+                    <p class="field-label">Venta seleccionada</p>
+                    <p>Factura #{{ $sale->sale_number }}</p>
                     @error('sale_id')
                         <p class="text-xs text-error mt-1">{{ $message }}</p>
                     @enderror
@@ -26,18 +47,23 @@
                     <input name="reason" value="{{ old('reason') }}" class="input input-bordered w-full">
                 </div>
                 <div>
-                    <label class="field-label">Método de reembolso</label>
-                    <select name="refund_method" class="select select-bordered w-full">
+                    <label class="field-label" for="return-refund-method">Método para reintegrar dinero</label>
+                    <select id="return-refund-method" name="refund_method" class="select select-bordered w-full">
                         <option value="cash" @selected(old('refund_method', 'cash') === 'cash')>Efectivo</option>
                         <option value="bank" @selected(old('refund_method') === 'bank')>Tarjeta, transferencia o banco</option>
                     </select>
+                    @if ($sale->order_source === \App\Models\Sale::SOURCE_POS && $sale->outstandingAmount() > 0)
+                        <p class="text-sm mt-1">Se descontará primero del saldo pendiente de ${{ number_format($sale->outstandingAmount(), 2) }}. El método se aplica si queda dinero por reintegrar.</p>
+                    @endif
+                    @error('cash_register')
+                        <p role="alert" class="mt-1 text-sm text-error">{{ $message }}</p>
+                    @enderror
                 </div>
             </div>
 
             <div class="mt-6">
                 <h2 class="text-sm font-semibold">Items</h2>
                 <div class="mt-3 space-y-2">
-                    @if ($sale)
                         @foreach ($sale->items as $item)
                             @php
                                 $returnedQty = (float) ($returnedByProduct->get($item->product_id) ?? 0);
@@ -52,7 +78,9 @@
                                         Disponible: {{ number_format($availableQty, 3) }}
                                     </div>
                                 </div>
-                                <input type="hidden" name="items[{{ $loop->index }}][product_id]" value="{{ $item->product_id }}">
+                                @if ($availableQty > 0)
+                                    <input type="hidden" name="items[{{ $loop->index }}][product_id]" value="{{ $item->product_id }}">
+                                @endif
                                 <input
                                     type="number"
                                     step="0.001"
@@ -65,9 +93,6 @@
                                 >
                             </div>
                         @endforeach
-                    @else
-                        <p class="text-sm text-base-content/60">Ingresa el ID de la venta y luego selecciona los items manualmente.</p>
-                    @endif
                 </div>
                 @error('items')
                     <p class="text-xs text-error mt-2">{{ $message }}</p>
@@ -80,4 +105,5 @@
             </div>
         </div>
     </form>
+    @endif
 @endsection

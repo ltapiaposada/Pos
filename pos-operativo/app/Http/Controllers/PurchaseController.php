@@ -7,6 +7,7 @@ use App\Models\Branch;
 use App\Models\Customer;
 use App\Models\Product;
 use App\Models\Purchase;
+use App\Models\PurchaseItem;
 use App\Services\PurchaseService;
 use Illuminate\Http\Request;
 use RuntimeException;
@@ -55,17 +56,25 @@ class PurchaseController extends Controller
                     : ['id', 'name', 'document']
             );
         $products = Product::query()
+            ->select(['id', 'name', 'sku', 'cost_price', 'tax_id', 'product_type'])
+            ->addSelect([
+                'last_purchase_unit_cost' => PurchaseItem::query()
+                    ->select('unit_cost')
+                    ->whereColumn('purchase_items.product_id', 'products.id')
+                    ->latest('id')
+                    ->limit(1),
+            ])
             ->with('tax:id,rate')
             ->where('is_active', true)
             ->orderBy('name')
-            ->get(['id', 'name', 'sku', 'cost_price', 'tax_id', 'product_type']);
+            ->get();
 
         $productCatalog = $products->map(function (Product $product) {
             return [
                 'id' => $product->id,
                 'name' => $product->name,
                 'sku' => $product->sku,
-                'cost_price' => (float) $product->cost_price,
+                'unit_cost' => (float) ($product->last_purchase_unit_cost ?? $product->cost_price),
                 'tax_rate' => (float) ($product->tax?->rate ?? 0),
                 'product_type' => $product->product_type,
             ];
@@ -104,6 +113,7 @@ class PurchaseController extends Controller
                 'items' => $request->input('items'),
                 'payment_method' => $request->input('payment_method'),
                 'paid_total' => $request->input('paid_total', 0),
+                'tax_is_recoverable' => $request->boolean('tax_is_recoverable'),
                 'notes' => $request->input('notes'),
             ], $request->user()->id);
         } catch (RuntimeException $exception) {

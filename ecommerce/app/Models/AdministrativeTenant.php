@@ -10,5 +10,5 @@ class AdministrativeTenant extends Model
 
     protected $table = 'companies';
 
-    protected $fillable = ['tenant_uuid', 'name', 'status'];
+    protected $fillable = ['tenant_uuid', 'name', 'status', 'domain'];
 }

@@ -6,16 +6,23 @@ use App\Http\Controllers\Controller;
 use App\Models\Entitlement;
 use App\Models\ProvisioningJob;
 use App\Models\Tenant;
+use App\Rules\StorefrontDomain;
 use App\Services\ProvisioningClient;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 
 class TenantController extends Controller
 {
     public function store(Request $request, ProvisioningClient $provisioning): JsonResponse
     {
+        if (is_string($request->input('domain'))) {
+            $request->merge(['domain' => StorefrontDomain::normalize($request->input('domain')) ?: null]);
+        }
+
         $data = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'identification' => ['nullable', 'string', 'max:100'],
@@ -25,9 +32,10 @@ class TenantController extends Controller
             'primary_admin' => ['nullable', 'array'],
             'primary_admin.name' => ['nullable', 'string', 'max:255'],
             'primary_admin.email' => ['nullable', 'email', 'max:255'],
+            'primary_admin.password' => ['nullable', 'string', 'min:8'],
             'services' => ['required', 'array', 'min:1'],
             'services.*' => ['required', 'in:pos,ecommerce'],
-            'domain' => ['nullable', 'string', 'max:255'],
+            'domain' => ['nullable', 'string', 'max:255', new StorefrontDomain, Rule::unique('companies', 'domain')],
         ]);
 
         if (in_array('ecommerce', $data['services'], true) && ! in_array('pos', $data['services'], true)) {
@@ -42,8 +50,10 @@ class TenantController extends Controller
                 'email' => $data['email'] ?? null,
                 'phone' => $data['phone'] ?? null,
                 'address' => $data['address'] ?? null,
+                'domain' => $data['domain'] ?? null,
                 'primary_admin_name' => $data['primary_admin']['name'] ?? null,
                 'primary_admin_email' => $data['primary_admin']['email'] ?? null,
+                'primary_admin_password' => $data['primary_admin']['password'] ?? null,
             ]);
 
             $jobs = collect($data['services'])->unique()->map(function (string $service) use ($tenant, $data): ProvisioningJob {
@@ -59,7 +69,13 @@ class TenantController extends Controller
                     'email' => $tenant->email,
                     'phone' => $tenant->phone,
                     'address' => $tenant->address,
-                    'admin' => $data['primary_admin'] ?? [],
+                    'admin' => array_filter([
+                        'name' => $data['primary_admin']['name'] ?? null,
+                        'email' => $data['primary_admin']['email'] ?? null,
+                        'password_encrypted' => isset($data['primary_admin']['password'])
+                            ? Crypt::encryptString($data['primary_admin']['password'])
+                            : null,
+                    ]),
                 ];
 
                 if ($service === 'ecommerce') {
@@ -154,18 +170,17 @@ class TenantController extends Controller
             return false;
         }
 
-        $isPaidAndActive = function (array $slugs) use ($tenant): bool {
-            return $tenant->subscriptions()
-                ->where('status', 'active')
-                ->where('payment_status', 'paid')
-                ->whereDate('starts_at', '<=', now()->toDateString())
-                ->where(fn ($query) => $query->whereNull('ends_at')->orWhereDate('ends_at', '>=', now()->toDateString()))
-                ->whereHas('service', fn ($query) => $query->whereIn('slug', $slugs))
-                ->exists();
-        };
+        if ($service === 'ecommerce' && (blank($tenant->domain)
+            || ! $tenant->entitlements()->where('service', 'pos')->where('status', 'enabled')->exists())) {
+            return false;
+        }
 
-        return $service === 'ecommerce'
-            ? $isPaidAndActive(['ecommerce']) && $isPaidAndActive(['pos', 'restaurant', 'optic'])
-            : $isPaidAndActive(['pos', 'restaurant', 'optic']);
+        return $tenant->subscriptions()
+            ->where('status', 'active')
+            ->where('payment_status', 'paid')
+            ->whereDate('starts_at', '<=', now()->toDateString())
+            ->where(fn ($query) => $query->whereNull('ends_at')->orWhereDate('ends_at', '>=', now()->toDateString()))
+            ->whereHas('service', fn ($query) => $query->where(fn ($services) => $services->forPos()->orWhere('slug', 'restaurant')))
+            ->exists();
     }
 }

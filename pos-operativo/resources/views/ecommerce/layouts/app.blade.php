@@ -432,7 +432,7 @@
 <body data-theme="shop" data-shop-mode="light">
     @php
         $publicCompany = \App\Support\CompanyContext::publicCompany();
-        $business = \App\Models\Setting::getValue('business', [], $publicCompany?->id);
+        $business = \App\Models\Setting::businessProfile($publicCompany?->id);
         $businessName = $business['name'] ?? $publicCompany?->name ?? config('app.name', 'Tienda');
         $businessLogoUrl = $business['logo_url'] ?? null;
     @endphp

@@ -7,11 +7,15 @@ use App\Models\Branch;
 use App\Models\Company;
 use App\Models\User;
 use App\Services\PhpEmailService;
+use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\Password as PasswordRule;
 
 class InternalUserController extends Controller
 {
@@ -51,6 +55,25 @@ class InternalUserController extends Controller
         $mail->sendPasswordReset($user);
 
         return response()->json(['sent' => true]);
+    }
+
+    public function updatePassword(Request $request, string $tenantUuid, int $userId): JsonResponse
+    {
+        $user = $this->user($tenantUuid, $userId);
+        $data = $request->validate([
+            'password' => ['required', 'string', PasswordRule::defaults(), 'regex:/^.{1,72}$/sD'],
+        ], ['password.regex' => 'La contraseña supera el límite de 72 bytes.']);
+
+        DB::transaction(function () use ($user, $data): void {
+            $user->forceFill([
+                'password' => Hash::make($data['password']),
+                'remember_token' => Str::random(60),
+            ])->save();
+            Password::broker()->deleteToken($user);
+        });
+        event(new PasswordReset($user));
+
+        return response()->json(['updated' => true]);
     }
 
     private function company(string $tenantUuid): Company

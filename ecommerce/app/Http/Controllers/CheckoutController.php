@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\CatalogProduct;
 use App\Models\CheckoutOrder;
 use App\Models\AdministrativeTenant;
 use App\Models\Storefront;
@@ -49,19 +48,11 @@ class CheckoutController extends Controller
         );
 
         if ($order->status === 'pending_pos') {
-            $catalogProducts = CatalogProduct::where('company_id', $tenant->id)
-                ->whereIn('id', collect($data['items'])->pluck('product_id'))
-                ->get()
-                ->keyBy('id');
-            abort_unless($catalogProducts->count() === count($data['items']), 422, 'Un producto no pertenece a esta tienda.');
-
             $payload = $data;
             $payload['external_order_uuid'] = $externalOrderUuid;
-            $payload['items'] = collect($data['items'])->map(fn (array $item) => [
-                'product_id' => $catalogProducts->get($item['product_id'])->pos_product_id,
-                'quantity' => $item['quantity'],
-            ])->values()->all();
 
+            // product_id ya es el identificador del único catálogo: el POS.
+            // El POS valida compañía, estado e inventario antes de facturar.
             $response = $pos->createOrder($payload);
             $order->update([
                 'pos_sale_id' => $response['pos_sale_id'],

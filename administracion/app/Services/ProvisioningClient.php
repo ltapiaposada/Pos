@@ -4,11 +4,17 @@ namespace App\Services;
 
 use App\Models\ProvisioningJob;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Crypt;
 
 class ProvisioningClient
 {
     public function execute(ProvisioningJob $job): void
     {
+        $payload = $job->payload;
+        if (isset($payload['admin']['password_encrypted'])) {
+            $payload['admin']['password'] = Crypt::decryptString($payload['admin']['password_encrypted']);
+            unset($payload['admin']['password_encrypted']);
+        }
         $baseUrl = match ($job->target) {
             'pos' => config('integration.pos_url'),
             'ecommerce' => config('integration.ecommerce_url'),
@@ -25,7 +31,7 @@ class ProvisioningClient
             ->asJson()
             ->withHeader('X-Internal-Token', config('integration.internal_token'))
             ->timeout(10)
-            ->post($path, $job->payload)
+            ->post($path, $payload)
             ->throw();
     }
 }

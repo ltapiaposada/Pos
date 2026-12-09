@@ -4,8 +4,13 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\ClinicalRecordRequest;
 use App\Models\ClinicalRecord;
+use App\Models\CompanyAsset;
 use App\Models\Customer;
+use App\Models\OptometryDiagnosis;
+use App\Models\Setting;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 
 class ClinicalRecordController extends Controller
 {
@@ -28,13 +33,13 @@ class ClinicalRecordController extends Controller
     public function create(Request $request)
     {
         $patients = Customer::query()
-            ->where('contact_type', Customer::TYPE_PERSON)
-            ->whereHas('optometryProfile')
+            ->optometryPatients()
             ->orderBy('name')
             ->get(['id', 'name', 'document']);
         $selectedPatientId = $request->integer('patient_id') ?: null;
+        $diagnoses = OptometryDiagnosis::query()->active()->orderBy('code')->get(['code', 'name', 'category']);
 
-        return view('optometry.records.create', compact('patients', 'selectedPatientId'));
+        return view('optometry.records.create', compact('patients', 'selectedPatientId', 'diagnoses'));
     }
 
     public function store(ClinicalRecordRequest $request)
@@ -57,12 +62,12 @@ class ClinicalRecordController extends Controller
     public function edit(ClinicalRecord $record)
     {
         $patients = Customer::query()
-            ->where('contact_type', Customer::TYPE_PERSON)
-            ->whereHas('optometryProfile')
+            ->optometryPatients()
             ->orderBy('name')
             ->get(['id', 'name', 'document']);
+        $diagnoses = OptometryDiagnosis::query()->active()->orderBy('code')->get(['code', 'name', 'category']);
 
-        return view('optometry.records.edit', compact('record', 'patients'));
+        return view('optometry.records.edit', compact('record', 'patients', 'diagnoses'));
     }
 
     public function update(ClinicalRecordRequest $request, ClinicalRecord $record)
@@ -74,8 +79,67 @@ class ClinicalRecordController extends Controller
 
     public function print(ClinicalRecord $record)
     {
-        $record->load(['customer', 'createdBy']);
+        $data = $this->printableRecordData($record);
 
-        return view('optometry.records.print', compact('record'));
+        return $this->clinicalRecordPdf($data)
+            ->stream("historia-clinica-{$record->id}.pdf");
+    }
+
+    public function pdf(ClinicalRecord $record)
+    {
+        $data = $this->printableRecordData($record);
+
+        return $this->clinicalRecordPdf($data)
+            ->download("historia-clinica-{$record->id}.pdf");
+    }
+
+    private function clinicalRecordPdf(array $data)
+    {
+        return Pdf::loadView('optometry.records.print', [...$data, 'pdf' => true])
+            ->setPaper('letter');
+    }
+
+    /** @return array{record: ClinicalRecord, business: array, logoDataUri: ?string} */
+    private function printableRecordData(ClinicalRecord $record): array
+    {
+        $record->load(['customer.optometryProfile', 'createdBy']);
+
+        return [
+            'record' => $record,
+            'business' => Setting::businessProfile($record->company_id),
+            'logoDataUri' => $this->companyLogoDataUri($record->company_id),
+        ];
+    }
+
+    private function companyLogoDataUri(?int $companyId): ?string
+    {
+        if (! $companyId) {
+            return null;
+        }
+
+        $asset = CompanyAsset::withoutGlobalScopes()
+            ->where('company_id', $companyId)
+            ->where('type', CompanyAsset::TYPE_LOGO)
+            ->first();
+
+        if (! $asset || blank($asset->disk) || blank($asset->path)) {
+            return null;
+        }
+
+        try {
+            $disk = Storage::disk($asset->disk);
+            $contents = $disk->get($asset->path);
+            $mimeType = $disk->mimeType($asset->path) ?: 'image/png';
+
+            if ($contents === '' || ! str_starts_with($mimeType, 'image/')) {
+                return null;
+            }
+
+            return 'data:'.$mimeType.';base64,'.base64_encode($contents);
+        } catch (\Throwable $exception) {
+            report($exception);
+
+            return null;
+        }
     }
 }

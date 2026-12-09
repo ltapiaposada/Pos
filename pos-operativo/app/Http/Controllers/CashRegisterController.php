@@ -7,6 +7,7 @@ use App\Http\Requests\CashRegisterCloseRequest;
 use App\Http\Requests\CashRegisterOpenRequest;
 use App\Models\Branch;
 use App\Models\CashRegisterSession;
+use App\Models\User;
 use App\Services\CashRegisterService;
 use Illuminate\Http\Request;
 
@@ -43,6 +44,48 @@ class CashRegisterController extends Controller
             ->get();
 
         return view('cash-register.index', compact('branches', 'branchId', 'session', 'summary', 'closedSessions'));
+    }
+
+    public function overview(Request $request, CashRegisterService $service)
+    {
+        $companyId = $request->user()->company_id;
+        abort_unless($companyId, 403);
+
+        $filters = $request->validate([
+            'branch_id' => ['nullable', 'integer', 'min:1'],
+            'user_id' => ['nullable', 'integer', 'min:1'],
+            'status' => ['nullable', 'in:open,closed'],
+        ]);
+
+        $companySessions = CashRegisterSession::query()->where('company_id', $companyId);
+        $branches = Branch::query()->where('company_id', $companyId)->orderBy('name')->get(['id', 'name']);
+        $cashiers = User::query()->where('company_id', $companyId)
+            ->whereIn('id', (clone $companySessions)->select('user_id'))
+            ->orderBy('name')->get(['id', 'name']);
+
+        $sessions = $companySessions
+            ->with([
+                'branch' => fn ($branch) => $branch->where('company_id', $companyId)->select('id', 'name'),
+                'user' => fn ($user) => $user->where('company_id', $companyId)->select('id', 'name'),
+            ])
+            ->withSum(['cashMovements as cash_in' => fn ($movements) => $movements->where('company_id', $companyId)->where('type', 'IN')], 'amount')
+            ->withSum(['cashMovements as cash_out' => fn ($movements) => $movements->where('company_id', $companyId)->where('type', 'OUT')], 'amount')
+            ->when($filters['branch_id'] ?? null, fn ($query, $id) => $query->where('branch_id', $id))
+            ->when($filters['user_id'] ?? null, fn ($query, $id) => $query->where('user_id', $id))
+            ->when($filters['status'] ?? null, fn ($query, $status) => $query->where('status', $status))
+            ->orderByRaw("CASE WHEN status = 'open' THEN 0 ELSE 1 END")
+            ->latest('opened_at')
+            ->orderByDesc('id')
+            ->paginate(25)
+            ->withQueryString();
+
+        foreach ($sessions as $session) {
+            $session->display_expected_amount = $session->status === 'open'
+                ? $service->expectedAmount($session, (float) $session->cash_in, (float) $session->cash_out)
+                : $session->expected_amount;
+        }
+
+        return view('cash-register.overview', compact('branches', 'cashiers', 'filters', 'sessions'));
     }
 
     public function open(CashRegisterOpenRequest $request, CashRegisterService $service)

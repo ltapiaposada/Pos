@@ -29,7 +29,7 @@ return new class extends Migration
             Schema::create('product_modifier_options', function (Blueprint $table) {
                 $table->id();
                 $table->foreignId('company_id')->nullable()->constrained()->nullOnDelete();
-                $table->foreignId('product_modifier_group_id')->constrained()->cascadeOnDelete();
+                $table->unsignedBigInteger('product_modifier_group_id');
                 $table->foreignId('product_id')->nullable()->constrained()->nullOnDelete();
                 $table->string('label');
                 $table->decimal('price_delta', 12, 2)->default(0);
@@ -38,6 +38,10 @@ return new class extends Migration
                 $table->unsignedInteger('display_order')->default(0);
                 $table->timestamps();
 
+                $table->foreign('product_modifier_group_id', 'sx_pos_pmo_group_fk')
+                    ->references('id')
+                    ->on('product_modifier_groups')
+                    ->cascadeOnDelete();
                 $table->index(['company_id', 'product_modifier_group_id'], 'pmo_company_group_idx');
             });
         }
@@ -56,19 +60,19 @@ return new class extends Migration
                 $table->decimal('price_delta', 12, 2)->default(0);
                 $table->timestamps();
 
-                $table->foreign('restaurant_order_item_id', 'rois_item_fk')
+                $table->foreign('restaurant_order_item_id', 'sx_pos_rois_item_fk')
                     ->references('id')
                     ->on('restaurant_order_items')
                     ->cascadeOnDelete();
-                $table->foreign('product_modifier_group_id', 'rois_group_fk')
+                $table->foreign('product_modifier_group_id', 'sx_pos_rois_group_fk')
                     ->references('id')
                     ->on('product_modifier_groups')
                     ->nullOnDelete();
-                $table->foreign('product_modifier_option_id', 'rois_option_fk')
+                $table->foreign('product_modifier_option_id', 'sx_pos_rois_option_fk')
                     ->references('id')
                     ->on('product_modifier_options')
                     ->nullOnDelete();
-                $table->foreign('product_id', 'rois_product_fk')
+                $table->foreign('product_id', 'sx_pos_rois_product_fk')
                     ->references('id')
                     ->on('products')
                     ->nullOnDelete();

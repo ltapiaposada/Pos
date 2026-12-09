@@ -133,7 +133,21 @@ document.addEventListener('click', async (event) => {
     }
 }, true);
 
+function labelStackedTable(table) {
+    const headings = [...table.querySelectorAll('thead th')].map((th) => th.textContent.trim());
+    if (!headings.length) return;
+    table.querySelectorAll('tbody tr').forEach((row) => {
+        let column = 0;
+        [...row.children].forEach((cell) => {
+            const span = cell.colSpan || 1;
+            cell.dataset.label = span > 1 ? '' : (headings[column] || '');
+            column += span;
+        });
+    });
+}
+
 function makeTablesResponsive(scope = document) {
+    scope.querySelectorAll('table.table-stack').forEach(labelStackedTable);
     scope.querySelectorAll('table.table').forEach((table) => {
         const container = table.closest('.overflow-x-auto, .table-responsive, .responsive-table-shell');
         if (container) {

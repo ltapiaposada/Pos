@@ -1,5 +1,6 @@
 <?php
 
+use Database\Seeders\Concerns\SeedsDemoData;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
@@ -7,6 +8,8 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
+    use SeedsDemoData;
+
     public function up(): void
     {
         Schema::table('branches', function (Blueprint $table) {
@@ -97,8 +100,16 @@ return new class extends Migration
         $companyName = $decodedBusinessName ?: 'Empresa principal';
 
         $existingCompanyId = DB::table('companies')->orderBy('id')->value('id');
+        $companyTables = ['categories', 'taxes', 'customers', 'products', 'settings', 'accounting_accounts', 'journal_entries'];
 
         if (! $existingCompanyId) {
+            $hasLegacyData = collect([...$companyTables, 'branches', 'users'])
+                ->contains(fn (string $table) => DB::table($table)->exists());
+
+            if (! $hasLegacyData && ! $this->shouldSeedDemoData()) {
+                return;
+            }
+
             $existingCompanyId = DB::table('companies')->insertGetId([
                 'name' => $companyName,
                 'identification' => null,
@@ -113,13 +124,14 @@ return new class extends Migration
         }
 
         DB::table('branches')->whereNull('company_id')->update(['company_id' => $existingCompanyId]);
+        $prefix = DB::getTablePrefix();
         DB::table('users')
             ->whereNull('company_id')
             ->update([
-                'company_id' => DB::raw('(select company_id from branches where branches.id = users.branch_id limit 1)'),
+                'company_id' => DB::raw("(select company_id from {$prefix}branches where {$prefix}branches.id = {$prefix}users.branch_id limit 1)"),
             ]);
 
-        foreach (['categories', 'taxes', 'customers', 'products', 'settings', 'accounting_accounts', 'journal_entries'] as $tableName) {
+        foreach ($companyTables as $tableName) {
             DB::table($tableName)->whereNull('company_id')->update(['company_id' => $existingCompanyId]);
         }
 
@@ -146,26 +158,28 @@ return new class extends Migration
 
     private function updateUniqueIndexes(): void
     {
-        Schema::table('branches', function (Blueprint $table) {
-            $table->dropUnique('branches_code_unique');
+        $prefix = DB::getDriverName() === 'sqlite' ? '' : DB::getTablePrefix();
+
+        Schema::table('branches', function (Blueprint $table) use ($prefix) {
+            $table->dropUnique($prefix.'branches_code_unique');
             $table->unique(['company_id', 'code']);
             $table->index(['company_id', 'name']);
         });
 
-        Schema::table('products', function (Blueprint $table) {
-            $table->dropUnique('products_sku_unique');
-            $table->dropUnique('products_barcode_unique');
+        Schema::table('products', function (Blueprint $table) use ($prefix) {
+            $table->dropUnique($prefix.'products_sku_unique');
+            $table->dropUnique($prefix.'products_barcode_unique');
             $table->unique(['company_id', 'sku']);
             $table->unique(['company_id', 'barcode']);
         });
 
-        Schema::table('settings', function (Blueprint $table) {
-            $table->dropUnique('settings_key_unique');
+        Schema::table('settings', function (Blueprint $table) use ($prefix) {
+            $table->dropUnique($prefix.'settings_key_unique');
             $table->unique(['company_id', 'key']);
         });
 
-        Schema::table('accounting_accounts', function (Blueprint $table) {
-            $table->dropUnique('accounting_accounts_code_unique');
+        Schema::table('accounting_accounts', function (Blueprint $table) use ($prefix) {
+            $table->dropUnique($prefix.'accounting_accounts_code_unique');
             $table->unique(['company_id', 'code']);
         });
     }

@@ -74,8 +74,8 @@ class JournalEntryController extends Controller
                         'journal_entry_id' => $entry->id,
                         'accounting_account_id' => (int) $line['accounting_account_id'],
                         'description' => $line['description'] ?? null,
-                        'debit' => (float) $line['debit'],
-                        'credit' => (float) $line['credit'],
+                        'debit' => (float) ($line['debit'] ?? 0),
+                        'credit' => (float) ($line['credit'] ?? 0),
                         'created_at' => now(),
                         'updated_at' => now(),
                     ];

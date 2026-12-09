@@ -31,6 +31,9 @@ class MedicalOrder extends Model
         'observations',
         'professional_name',
         'professional_license',
+        'av_sc_vl_od', 'av_sc_vl_oi', 'av_sc_vp_od', 'av_sc_vp_oi', 'sphere_od', 'sphere_oi',
+        'cylinder_od', 'cylinder_oi', 'axis_od', 'axis_oi', 'av_cc_vl_od', 'av_cc_vl_oi', 'add_od',
+        'add_oi', 'av_cc_vp_od', 'av_cc_vp_oi', 'pupillary_distance', 'diagnosis', 'lens_type',
     ];
 
     protected $casts = [

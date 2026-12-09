@@ -99,7 +99,7 @@ class StorefrontController extends Controller
         return view('ecommerce.cart', [
             'cartItems' => $items,
             'summary' => $this->cartSummary($items),
-            'business' => Setting::getValue('business', []),
+            'business' => Setting::businessProfile(),
             'cartCount' => $this->cartCount($request),
         ]);
     }
@@ -204,7 +204,7 @@ class StorefrontController extends Controller
             'cartItems' => $items,
             'summary' => $this->cartSummary($items),
             'customer' => $this->resolveCustomer($request),
-            'business' => Setting::getValue('business', []),
+            'business' => Setting::businessProfile(),
             'cartCount' => $this->cartCount($request),
             'isRestaurantCatalog' => $this->isRestaurantCatalog($request),
         ]);

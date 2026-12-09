@@ -5,10 +5,11 @@
         <div class="page-header-row">
             <div>
                 <h1 class="page-title">Cuentas por pagar</h1>
-                <p class="page-subtitle">Compras pendientes a proveedor y registro de pagos</p>
+                <p class="page-subtitle">Saldos a proveedores y registro de pagos</p>
             </div>
             <div class="page-actions">
                 <a href="{{ route('purchases.index') }}" class="btn btn-outline btn-sm">Ver compras</a>
+                <a href="{{ route('accounting.expenses.create') }}" class="btn btn-outline btn-sm">Registrar gasto</a>
             </div>
         </div>
     </div>
@@ -25,6 +26,7 @@
 
     <div class="mt-6 panel">
         <div class="panel-body">
+            <h2 class="mb-3 font-semibold">Compras pendientes</h2>
             <div class="space-y-3 md:hidden">
                 @forelse ($purchases as $purchase)
                     <article class="surface-muted rounded-2xl p-4">
@@ -151,4 +153,6 @@
     <div class="mt-4">
         {{ $purchases->links() }}
     </div>
+
+    @include('accounting.credit.expense-payables')
 @endsection

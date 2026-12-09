@@ -25,7 +25,7 @@
                             <p><span class="text-base-content/60">Direccion:</span> {{ $branch->address ?: '-' }}</p>
                         </div>
                         <div class="mt-3">
-                            <a href="{{ route('branches.edit', $branch) }}" class="btn btn-outline btn-xs">Editar</a>
+                            <a href="{{ route('branches.edit', $branch) }}" class="edit-icon" aria-label="Editar" title="Editar"><i class="fa-solid fa-pen" aria-hidden="true"></i></a>
                         </div>
                     </article>
                 @empty
@@ -52,7 +52,7 @@
                                 <td>{{ $branch->phone ?: '-' }}</td>
                                 <td>{{ $branch->address ?: '-' }}</td>
                                 <td class="text-right">
-                                    <a href="{{ route('branches.edit', $branch) }}" class="btn btn-outline btn-xs">Editar</a>
+                                    <a href="{{ route('branches.edit', $branch) }}" class="edit-icon" aria-label="Editar" title="Editar"><i class="fa-solid fa-pen" aria-hidden="true"></i></a>
                                 </td>
                             </tr>
                         @empty

@@ -4,6 +4,7 @@ namespace App\Http\Requests;
 
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class SettingRequest extends FormRequest
 {
@@ -15,20 +16,15 @@ class SettingRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'name' => ['required', 'string', 'max:255'],
-            'nit' => ['nullable', 'string', 'max:100'],
-            'address' => ['nullable', 'string', 'max:255'],
-            'phone' => ['nullable', 'string', 'max:50'],
             'currency' => ['required', 'string', 'max:10'],
+            'color_palette' => ['required', 'string', Rule::in(array_keys(config('color_palettes.palettes', [])))],
             'ecommerce_flat_shipping' => ['nullable', 'numeric', 'min:0'],
             'ecommerce_coupons' => ['nullable', 'array'],
             'ecommerce_coupons.*' => ['numeric', 'min:0', 'max:100'],
             'default_tax_id' => ['nullable', 'integer', 'exists:taxes,id'],
             'allow_negative_stock' => ['nullable', 'boolean'],
             'logo' => ['nullable', 'file', 'max:2048'],
-            'logo_url' => ['nullable', 'string', 'max:500'],
             'payment_qr' => ['nullable', 'file', 'max:2048'],
-            'payment_qr_url' => ['nullable', 'string', 'max:500'],
         ];
     }
 
@@ -58,8 +54,6 @@ class SettingRequest extends FormRequest
             'qr_error' => $this->file('payment_qr')?->getError(),
             'qr_error_message' => $this->file('payment_qr')?->getErrorMessage(),
             'qr_is_valid' => $this->file('payment_qr')?->isValid(),
-            'logo_url' => $this->input('logo_url'),
-            'payment_qr_url' => $this->input('payment_qr_url'),
         ]);
 
         parent::failedValidation($validator);

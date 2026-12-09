@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\AccountingAccount;
 use App\Models\CashRegisterSession;
+use App\Models\ExpensePayable;
 use App\Models\JournalEntry;
 use App\Models\JournalEntryLine;
 use App\Models\Product;
@@ -12,10 +13,66 @@ use App\Models\ReturnModel;
 use App\Models\Sale;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use RuntimeException;
 
 class AccountingPostingService
 {
+    public function postCashRegisterDifference(CashRegisterSession $session): JournalEntry
+    {
+        $difference = round((float) $session->difference, 2);
+
+        if ($difference === 0.0) {
+            throw ValidationException::withMessages(['cash_register' => 'No hay diferencia de caja para contabilizar.']);
+        }
+
+        $isShortage = $difference < 0;
+        $amount = abs($difference);
+        $companyId = (int) $session->company_id;
+        $type = $isShortage ? AccountingAccount::TYPE_EXPENSE : AccountingAccount::TYPE_INCOME;
+        $nature = $isShortage ? AccountingAccount::NATURE_DEBIT : AccountingAccount::NATURE_CREDIT;
+        $code = $isShortage ? '53959901' : '42959901';
+        $label = $isShortage ? 'Faltante de caja' : 'Sobrante de caja';
+
+        $accounts = AccountingAccount::withoutGlobalScopes()->where('company_id', $companyId);
+        $cash = (clone $accounts)->where('code', '1105')->where('type', AccountingAccount::TYPE_ASSET)
+            ->where('nature', AccountingAccount::NATURE_DEBIT)->where('is_active', true)->where('is_postable', true)->first();
+
+        if (! $cash) {
+            throw ValidationException::withMessages(['cash_register' => 'Activa la cuenta contable 1105 de Caja para contabilizar el cierre con diferencia.']);
+        }
+
+        $adjustment = AccountingAccount::withoutGlobalScopes()->firstOrCreate(
+            ['company_id' => $companyId, 'code' => $code],
+            [
+                'name' => $label,
+                'type' => $type,
+                'nature' => $nature,
+                'parent_account_id' => (clone $accounts)->where('code', $isShortage ? '5' : '4')->value('id'),
+                'level' => strlen($code),
+                'is_postable' => true,
+                'is_active' => true,
+            ],
+        );
+
+        if ($adjustment->type !== $type || $adjustment->nature !== $nature || ! $adjustment->is_active || ! $adjustment->is_postable) {
+            throw ValidationException::withMessages(['cash_register' => "Revisa la configuración de la cuenta {$code} ({$label}) para contabilizar el cierre."]);
+        }
+
+        return $this->createEntry(
+            prefix: 'AC',
+            date: $session->closed_at->toDateString(),
+            description: "{$label} en el cierre #{$session->id}",
+            userId: $session->user_id,
+            lines: collect([
+                $this->line($cash->id, 'Ajuste al efectivo contado', $isShortage ? 0 : $amount, $isShortage ? $amount : 0),
+                $this->line($adjustment->id, $label, $isShortage ? $amount : 0, $isShortage ? 0 : $amount),
+            ]),
+            companyId: $companyId,
+            entryNumber: "AC-{$session->id}",
+        );
+    }
+
     public function postExpense(array $payload, int $userId): JournalEntry
     {
         return DB::transaction(function () use ($payload, $userId) {
@@ -70,6 +127,16 @@ class AccountingPostingService
                 userId: $userId,
                 lines: $lines
             );
+
+            if ($paymentMethod === 'credit') {
+                ExpensePayable::query()->create([
+                    'company_id' => $entry->company_id,
+                    'journal_entry_id' => $entry->id,
+                    'branch_id' => $branchId,
+                    'supplier_id' => $payload['supplier_id'],
+                    'amount' => $amount,
+                ]);
+            }
 
             if ($paymentMethod === 'cash') {
                 if (! $branchId) {
@@ -178,8 +245,16 @@ class AccountingPostingService
 
             $lines = collect([
                 $this->line($incomeAccount->id, 'Reverso ingreso por devolución', $revenue, 0),
-                $this->line($refundAccount->id, "Reembolso por devolución - {$refundLabel}", 0, $amount),
             ]);
+
+            if ($return->refundAmount() > 0) {
+                $lines->push($this->line($refundAccount->id, "Reembolso por devolución - {$refundLabel}", 0, $return->refundAmount()));
+            }
+
+            if ((float) $return->credit_amount > 0) {
+                $receivableAccount = $this->accountByCode('1305');
+                $lines->push($this->line($receivableAccount->id, 'Reducción de cuenta por cobrar por devolución', 0, (float) $return->credit_amount));
+            }
 
             if ($tax > 0) {
                 $lines->push($this->line($taxAccount->id, 'Reverso IVA por devolución', $tax, 0));
@@ -212,12 +287,19 @@ class AccountingPostingService
             $bankAccount = $this->accountByCode('1110');
 
             $total = round((float) $purchase->total, 2);
+            $recoverableTax = $purchase->tax_is_recoverable ? (float) $purchase->tax_total : 0.0;
+            $inventoryCost = round($total - $recoverableTax, 2);
             $paid = round((float) $purchase->paid_total, 2);
             $balance = round((float) $purchase->balance_total, 2);
 
             $lines = [];
-            if ($total > 0) {
-                $lines[] = $this->line($inventoryAccount->id, 'Ingreso de inventario por compra', $total, 0);
+            if ($inventoryCost > 0) {
+                $lines[] = $this->line($inventoryAccount->id, 'Ingreso de inventario por compra', $inventoryCost, 0);
+            }
+
+            if ($recoverableTax > 0) {
+                $taxAccount = $this->accountByCode('2408');
+                $lines[] = $this->line($taxAccount->id, 'IVA descontable en compra', $recoverableTax, 0);
             }
 
             if ($paid > 0) {
@@ -352,10 +434,44 @@ class AccountingPostingService
         });
     }
 
-    private function createEntry(string $prefix, string $date, string $description, int $userId, Collection $lines): JournalEntry
+    public function postExpensePayment(
+        ExpensePayable $expense,
+        string $method,
+        float $amount,
+        int $userId,
+        bool $reversal = false,
+    ): JournalEntry {
+        $payableAccount = $this->accountByCode('2205');
+        $paymentAccount = $this->accountByCode($method === 'cash' ? '1105' : '1110');
+        $debit = $reversal ? $paymentAccount : $payableAccount;
+        $credit = $reversal ? $payableAccount : $paymentAccount;
+        $description = ($reversal ? 'Anulación de pago de gasto ' : 'Pago de gasto ').$expense->journalEntry->entry_number;
+
+        return $this->createEntry(
+            prefix: $reversal ? 'APG' : 'PG',
+            date: now()->toDateString(),
+            description: $description,
+            userId: $userId,
+            lines: collect([
+                $this->line($debit->id, $description, $amount, 0),
+                $this->line($credit->id, $description, 0, $amount),
+            ]),
+        );
+    }
+
+    private function createEntry(
+        string $prefix,
+        string $date,
+        string $description,
+        int $userId,
+        Collection $lines,
+        ?int $companyId = null,
+        ?string $entryNumber = null,
+    ): JournalEntry
     {
         $entry = JournalEntry::query()->create([
-            'entry_number' => $this->nextEntryNumber($prefix),
+            'company_id' => $companyId,
+            'entry_number' => $entryNumber ?? $this->nextEntryNumber($prefix),
             'entry_date' => $date,
             'description' => $description,
             'status' => 'posted',

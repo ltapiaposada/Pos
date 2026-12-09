@@ -46,16 +46,7 @@
                                 <span class="badge badge-outline">Elegir archivo</span>
                                 <input type="file" name="logo" accept="image/*" class="hidden" id="logo-input">
                             </label>
-                            <div>
-                            <label class="field-label">URL del logo (opcional)</label>
-                                <div class="mt-1 flex flex-wrap gap-2">
-                                    <input name="logo_url" value="{{ old('logo_url', $business['logo_url'] ?? '') }}" class="input input-bordered w-full sm:flex-1" placeholder="https://...">
-                                    <button type="button" class="btn btn-outline btn-sm" id="clear-logo">Limpiar</button>
-                                </div>
-                                @error('logo_url')
-                                    <p class="text-xs text-error mt-1">{{ $message }}</p>
-                                @enderror
-                            </div>
+                            <p class="text-xs text-base-content/60">Al guardar, el POS registra el archivo y su ruta para esta compañía.</p>
                         </div>
                     </div>
                     @error('logo')
@@ -88,16 +79,7 @@
                                 <span class="badge badge-outline">Elegir archivo</span>
                                 <input type="file" name="payment_qr" accept="image/*" class="hidden" id="qr-input">
                             </label>
-                            <div>
-                                <label class="field-label">URL del QR (opcional)</label>
-                                <div class="mt-1 flex flex-wrap gap-2">
-                                    <input name="payment_qr_url" value="{{ old('payment_qr_url', $business['payment_qr_url'] ?? '') }}" class="input input-bordered w-full sm:flex-1" placeholder="https://...">
-                                    <button type="button" class="btn btn-outline btn-sm" id="clear-qr">Limpiar</button>
-                                </div>
-                                @error('payment_qr_url')
-                                    <p class="text-xs text-error mt-1">{{ $message }}</p>
-                                @enderror
-                            </div>
+                            <p class="text-xs text-base-content/60">Al guardar, el POS registra el archivo y su ruta para esta compañía.</p>
                         </div>
                     </div>
                     @error('payment_qr')
@@ -105,27 +87,68 @@
                     @enderror
                 </div>
                 <div class="sm:col-span-2">
-                    <label class="field-label">Nombre del negocio</label>
-                    <input name="name" value="{{ old('name', $business['name'] ?? '') }}" class="input input-bordered w-full" required>
-                    @error('name')
-                        <p class="text-xs text-error mt-1">{{ $message }}</p>
-                    @enderror
+                    <label class="field-label">Nombre del negocio <span class="text-base-content/50">(Administración)</span></label>
+                    <input value="{{ $business['name'] ?? '' }}" class="input input-bordered w-full" readonly>
                 </div>
                 <div>
-                    <label class="field-label">NIT</label>
-                    <input name="nit" value="{{ old('nit', $business['nit'] ?? '') }}" class="input input-bordered w-full">
+                    <label class="field-label">NIT <span class="text-base-content/50">(Administración)</span></label>
+                    <input value="{{ $business['nit'] ?? '' }}" class="input input-bordered w-full" readonly>
                 </div>
                 <div>
-                    <label class="field-label">Telefono</label>
-                    <input name="phone" value="{{ old('phone', $business['phone'] ?? '') }}" class="input input-bordered w-full">
+                    <label class="field-label">Teléfono <span class="text-base-content/50">(Administración)</span></label>
+                    <input value="{{ $business['phone'] ?? '' }}" class="input input-bordered w-full" readonly>
                 </div>
                 <div class="sm:col-span-2">
-                    <label class="field-label">Direccion</label>
-                    <input name="address" value="{{ old('address', $business['address'] ?? '') }}" class="input input-bordered w-full">
+                    <label class="field-label">Correo <span class="text-base-content/50">(Administración)</span></label>
+                    <input value="{{ $business['email'] ?? '' }}" class="input input-bordered w-full" readonly>
+                </div>
+                <div class="sm:col-span-2">
+                    <label class="field-label">Dirección <span class="text-base-content/50">(Administración)</span></label>
+                    <input value="{{ $business['address'] ?? '' }}" class="input input-bordered w-full" readonly>
+                </div>
+                <div class="sm:col-span-2">
+                    <div class="flex flex-wrap items-end justify-between gap-2">
+                        <div><label class="field-label">Paleta de colores</label><p class="text-xs text-base-content/60">Se aplica al POS y a la tienda e-commerce de esta empresa.</p></div>
+                        <span class="badge badge-outline">Diseño de marca</span>
+                    </div>
+                    <div class="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                        @foreach($palettes as $key => $palette)
+                            <label
+                                data-palette-card
+                                data-primary="{{ $palette['primary'] }}"
+                                data-primary-hover="{{ $palette['primary_hover'] }}"
+                                data-primary-dark="{{ $palette['primary_dark'] }}"
+                                data-secondary="{{ $palette['secondary'] }}"
+                                data-accent="{{ $palette['accent'] }}"
+                                class="relative cursor-pointer overflow-hidden rounded-2xl border p-4 transition hover:-translate-y-0.5 hover:border-primary/60 hover:shadow-md {{ old('color_palette', $selectedPalette) === $key ? 'border-primary bg-primary/5 ring-1 ring-primary/20' : 'border-base-300 bg-base-100' }}"
+                            >
+                                <input class="peer sr-only" type="radio" name="color_palette" value="{{ $key }}" @checked(old('color_palette', $selectedPalette) === $key)>
+                                <div class="flex items-start justify-between gap-3">
+                                    <div>
+                                        <p class="font-semibold">{{ $palette['name'] }}</p>
+                                        <p class="mt-1 text-xs leading-5 text-base-content/60">{{ $palette['description'] }}</p>
+                                    </div>
+                                    <span class="h-5 w-5 shrink-0 rounded-full border-4 border-base-100 shadow-sm ring-1 ring-base-300 peer-checked:ring-primary" style="background-color: {{ $palette['primary'] }}"></span>
+                                </div>
+                                <div class="mt-4 grid grid-cols-3 gap-2">
+                                    @foreach(['primary' => 'Principal', 'secondary' => 'Secundario 1', 'accent' => 'Secundario 2'] as $color => $label)
+                                        <div class="overflow-hidden rounded-xl border border-black/10 bg-base-100 shadow-sm">
+                                            <span class="block h-11" style="background-color: {{ $palette[$color] }}"></span>
+                                            <span class="block px-2 py-1.5 text-[10px] font-semibold leading-4 text-base-content/70">
+                                                {{ $label }}<br><code class="font-normal text-base-content/55">{{ $palette[$color] }}</code>
+                                            </span>
+                                        </div>
+                                    @endforeach
+                                </div>
+                            </label>
+                        @endforeach
+                    </div>
+                    <p class="mt-3 text-xs text-base-content/60">Al seleccionar una paleta verás el cambio de los controles principales antes de guardarla.</p>
+                    @error('color_palette')<p class="mt-2 text-xs text-error">{{ $message }}</p>@enderror
                 </div>
                 <div>
                     <label class="field-label">Moneda</label>
-                    <input name="currency" value="{{ old('currency', $business['currency'] ?? 'USD') }}" class="input input-bordered w-full" required>
+                    <input name="currency" value="{{ old('currency', $business['currency'] ?? config('pos.default_currency')) }}" class="input input-bordered w-full" required>
                 </div>
                 <div>
                     <label class="field-label">Envio fijo e-commerce</label>
@@ -185,18 +208,56 @@
         (function () {
             const logoInput = document.getElementById('logo-input');
             const logoPreview = document.getElementById('logo-preview');
-            const clearBtn = document.getElementById('clear-logo');
-            const logoUrlInput = document.querySelector('input[name="logo_url"]');
             const statusEl = document.getElementById('upload-status');
             const qrInput = document.getElementById('qr-input');
             const qrPreview = document.getElementById('qr-preview');
-            const clearQrBtn = document.getElementById('clear-qr');
-            const qrUrlInput = document.querySelector('input[name="payment_qr_url"]');
             const qrStatusEl = document.getElementById('qr-upload-status');
             const companyNameInput = document.querySelector('input[name=\"name\"]');
             const companyNamePreview = document.getElementById('company-name-preview');
-            const placeholderLogo = '{{ asset('images/product-placeholder.svg') }}';
-            const placeholderQr = '{{ asset('images/payment-qr-sample.svg') }}';
+            const paletteInputs = document.querySelectorAll('input[name="color_palette"]');
+
+            function colorToRgb(hex) {
+                const value = String(hex || '').replace('#', '');
+                if (!/^[0-9a-f]{6}$/i.test(value)) return '';
+                return [0, 2, 4].map(function (offset) {
+                    return parseInt(value.slice(offset, offset + 2), 16);
+                }).join(' ');
+            }
+
+            paletteInputs.forEach(function (input) {
+                input.addEventListener('change', function () {
+                    paletteInputs.forEach(function (option) {
+                        const card = option.closest('[data-palette-card]');
+                        if (!card) return;
+                        const selected = option.checked;
+                        card.classList.toggle('border-primary', selected);
+                        card.classList.toggle('bg-primary/5', selected);
+                        card.classList.toggle('ring-1', selected);
+                        card.classList.toggle('ring-primary/20', selected);
+                        card.classList.toggle('border-base-300', !selected);
+                        card.classList.toggle('bg-base-100', !selected);
+                    });
+
+                    const card = input.closest('[data-palette-card]');
+                    if (!card) return;
+                    const root = document.documentElement;
+                    const isDarkMode = root.getAttribute('data-theme') === 'posdark';
+                    const primary = isDarkMode ? (card.dataset.primaryDark || card.dataset.primary) : card.dataset.primary;
+                    root.style.setProperty('--primary', colorToRgb(primary));
+                    root.style.setProperty('--primary-hover', colorToRgb(card.dataset.primaryHover));
+                    root.style.setProperty('--secondary', colorToRgb(card.dataset.secondary));
+                    root.style.setProperty('--accent', colorToRgb(card.dataset.accent));
+                    root.style.setProperty('--palette-primary', card.dataset.primary);
+                    root.style.setProperty('--palette-primary-hover', card.dataset.primaryHover);
+                    root.style.setProperty('--palette-primary-dark', card.dataset.primaryDark);
+                    root.style.setProperty('--palette-secondary', card.dataset.secondary);
+                    root.style.setProperty('--palette-accent', card.dataset.accent);
+                    root.style.setProperty('--bs-primary', primary);
+                    root.style.setProperty('--bs-primary-rgb', colorToRgb(primary).replaceAll(' ', ', '));
+                    root.style.setProperty('--bs-secondary', card.dataset.secondary);
+                    root.style.setProperty('--bs-secondary-rgb', colorToRgb(card.dataset.secondary).replaceAll(' ', ', '));
+                });
+            });
 
             function bindPreview(input, preview, altText) {
                 if (!input || !preview) {
@@ -230,24 +291,6 @@
 
             bindPreview(logoInput, logoPreview, 'Logo');
             bindPreview(qrInput, qrPreview, 'QR de pago');
-
-            if (clearBtn && logoUrlInput && logoInput && logoPreview) {
-                clearBtn.addEventListener('click', function () {
-                    logoUrlInput.value = '';
-                    logoInput.value = '';
-                    logoPreview.src = placeholderLogo;
-                    logoPreview.alt = 'Sin logo';
-                });
-            }
-
-            if (clearQrBtn && qrUrlInput && qrInput && qrPreview) {
-                clearQrBtn.addEventListener('click', function () {
-                    qrUrlInput.value = '';
-                    qrInput.value = '';
-                    qrPreview.src = placeholderQr;
-                    qrPreview.alt = 'Sin QR';
-                });
-            }
 
             if (companyNameInput && companyNamePreview) {
                 companyNameInput.addEventListener('input', function () {

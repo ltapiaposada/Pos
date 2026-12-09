@@ -4,8 +4,7 @@ namespace App\Http\Requests;
 
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
-use Spatie\Permission\Models\Permission;
-use Spatie\Permission\Models\Role;
+use App\Support\OperationalAccess;
 
 class UserManagementRequest extends FormRequest
 {
@@ -20,8 +19,8 @@ class UserManagementRequest extends FormRequest
         $passwordRules = $this->isMethod('post')
             ? ['required', 'string', 'min:8', 'confirmed']
             : ['nullable', 'string', 'min:8', 'confirmed'];
-        $allowedRoles = Role::query()->pluck('name')->all();
-        $allowedPermissions = Permission::query()->pluck('name')->all();
+        $allowedRoles = OperationalAccess::roles()->pluck('name')->all();
+        $allowedPermissions = OperationalAccess::permissions()->pluck('name')->all();
 
         return [
             'name' => ['required', 'string', 'max:255'],

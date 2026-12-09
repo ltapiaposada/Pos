@@ -47,6 +47,14 @@
         </div>
     </form>
 
+    <section class="panel mt-6" aria-label="Resumen de ventas y devoluciones">
+        <dl class="panel-body grid gap-4 sm:grid-cols-3">
+            <div><dt>Ventas brutas</dt><dd class="font-semibold">${{ number_format($salesTotal, 2) }}</dd></div>
+            <div><dt>Devoluciones</dt><dd class="font-semibold">${{ number_format($returnsTotal, 2) }}</dd></div>
+            <div><dt>Ventas netas</dt><dd class="font-semibold">${{ number_format($salesTotal - $returnsTotal, 2) }}</dd></div>
+        </dl>
+    </section>
+
     <div class="mt-6 grid gap-6 lg:grid-cols-2">
         <div class="panel">
             <div class="panel-body">
@@ -170,11 +178,12 @@
 
         <div class="panel">
             <div class="panel-body">
-                <h2 class="text-sm font-semibold">Pagos por metodo</h2>
+                <h2 class="text-sm font-semibold">Recaudo bruto por método</h2>
+                <p class="mt-2 text-sm">Crédito otorgado: ${{ number_format($financedTotal, 2) }}</p>
                 <div class="mt-3 space-y-2 md:hidden">
                     @forelse ($salesByPayment as $row)
                         <article class="surface-muted rounded-xl p-3 text-sm">
-                            <div class="flex items-center justify-between"><span>{{ strtoupper($row->method) }}</span><span class="font-semibold">${{ number_format($row->total, 2) }}</span></div>
+                            <div class="flex items-center justify-between"><span>{{ \App\Models\Payment::methodLabel($row->method) }}</span><span class="font-semibold">${{ number_format($row->total, 2) }}</span></div>
                         </article>
                     @empty
                         <p class="text-sm text-base-content/60">Sin datos.</p>
@@ -191,7 +200,7 @@
                         <tbody>
                             @forelse ($salesByPayment as $row)
                                 <tr>
-                                    <td>{{ strtoupper($row->method) }}</td>
+                                    <td>{{ \App\Models\Payment::methodLabel($row->method) }}</td>
                                     <td>${{ number_format($row->total, 2) }}</td>
                                 </tr>
                             @empty
@@ -202,6 +211,16 @@
                         </tbody>
                     </table>
                 </div>
+                <dl class="mt-4 space-y-2 border-t border-base-300 pt-3 text-sm">
+                    @foreach ($returnsByMethod->where('refunded', '>', 0) as $refund)
+                        <div class="flex justify-between">
+                            <dt>Reembolsos por {{ $refund->refund_method === 'cash' ? 'caja' : 'banco' }}</dt>
+                            <dd>${{ number_format($refund->refunded, 2) }}</dd>
+                        </div>
+                    @endforeach
+                    <div class="flex justify-between"><dt>Total reembolsado</dt><dd>${{ number_format($refundTotal, 2) }}</dd></div>
+                    <div class="flex justify-between font-semibold"><dt>Recaudo neto</dt><dd>${{ number_format($collectionsTotal - $refundTotal, 2) }}</dd></div>
+                </dl>
             </div>
         </div>
     </div>

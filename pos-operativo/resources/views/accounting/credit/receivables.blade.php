@@ -28,7 +28,7 @@
             <div class="space-y-3 md:hidden">
                 @forelse ($sales as $sale)
                     @php
-                        $balance = max(0, (float) $sale->total - (float) $sale->paid_total);
+                        $balance = $sale->outstandingAmount();
                     @endphp
                     <article class="surface-muted rounded-2xl p-4">
                         <div class="flex items-start justify-between gap-2">
@@ -42,7 +42,7 @@
                             <p><span class="text-base-content/60">Cliente:</span> {{ $sale->customer?->name ?? 'Consumidor Final' }}</p>
                             <p><span class="text-base-content/60">Sucursal:</span> {{ $sale->branch?->name }}</p>
                             <p><span class="text-base-content/60">Total:</span> ${{ number_format((float) $sale->total, 2) }}</p>
-                            <p><span class="text-base-content/60">Pagado:</span> ${{ number_format((float) $sale->paid_total, 2) }}</p>
+                            <p><span class="text-base-content/60">Pagado:</span> ${{ number_format($sale->receivablePaidTotal(), 2) }}</p>
                         </div>
                         <form method="POST" action="{{ route('accounting.receivables.collect', $sale) }}" class="mt-3 grid grid-cols-1 gap-2">
                             @csrf
@@ -55,13 +55,13 @@
                             <input name="reference" class="input input-bordered input-sm w-full" placeholder="Ref">
                             <button class="btn btn-primary btn-sm w-full">Registrar</button>
                         </form>
-                        @if ($sale->payments->isNotEmpty())
+                        @if ($sale->receivablePayments->isNotEmpty())
                             <div class="mt-3 space-y-1">
-                                @foreach ($sale->payments as $payment)
+                                @foreach ($sale->receivablePayments as $payment)
                                     <div class="flex items-center justify-between gap-2 text-xs">
                                         <span>
                                             {{ $payment->paid_at?->format('Y-m-d H:i') }}
-                                            - {{ strtoupper($payment->method) }}
+                                            - {{ \App\Models\Payment::methodLabel($payment->method) }}
                                             - ${{ number_format((float) $payment->amount, 2) }}
                                         </span>
                                         @if ($payment->voided_at)
@@ -99,7 +99,7 @@
                     <tbody>
                         @forelse ($sales as $sale)
                             @php
-                                $balance = max(0, (float) $sale->total - (float) $sale->paid_total);
+                                $balance = $sale->outstandingAmount();
                             @endphp
                             <tr>
                                 <td>#{{ $sale->sale_number }}</td>
@@ -107,7 +107,7 @@
                                 <td>{{ $sale->customer?->name ?? 'Consumidor Final' }}</td>
                                 <td>{{ $sale->branch?->name }}</td>
                                 <td class="text-right">${{ number_format((float) $sale->total, 2) }}</td>
-                                <td class="text-right">${{ number_format((float) $sale->paid_total, 2) }}</td>
+                                <td class="text-right">${{ number_format($sale->receivablePaidTotal(), 2) }}</td>
                                 <td class="text-right font-semibold">${{ number_format($balance, 2) }}</td>
                                 <td>
                                     <form method="POST" action="{{ route('accounting.receivables.collect', $sale) }}" class="flex gap-2 items-center flex-wrap">
@@ -122,13 +122,13 @@
                                         <button class="btn btn-primary btn-xs">Registrar</button>
                                     </form>
 
-                                    @if ($sale->payments->isNotEmpty())
+                                    @if ($sale->receivablePayments->isNotEmpty())
                                         <div class="mt-2 space-y-1">
-                                            @foreach ($sale->payments as $payment)
+                                            @foreach ($sale->receivablePayments as $payment)
                                                 <div class="flex items-center justify-between gap-2 text-xs">
                                                     <span>
                                                         {{ $payment->paid_at?->format('Y-m-d H:i') }}
-                                                        - {{ strtoupper($payment->method) }}
+                                                        - {{ \App\Models\Payment::methodLabel($payment->method) }}
                                                         - ${{ number_format((float) $payment->amount, 2) }}
                                                     </span>
                                                     @if ($payment->voided_at)

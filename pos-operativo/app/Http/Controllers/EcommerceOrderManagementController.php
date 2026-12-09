@@ -2,13 +2,16 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Payment;
 use App\Models\RestaurantOrder;
 use App\Models\Sale;
 use App\Services\AccountingPostingService;
+use App\Services\EcommerceEventPublisher;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class EcommerceOrderManagementController extends Controller
@@ -87,7 +90,7 @@ class EcommerceOrderManagementController extends Controller
         ]);
     }
 
-    public function updateStatus(Request $request, Sale $sale): RedirectResponse
+    public function updateStatus(Request $request, Sale $sale, EcommerceEventPublisher $events): RedirectResponse
     {
         abort_unless($sale->order_source === $this->serviceSaleSource($request), 404);
 
@@ -95,10 +98,34 @@ class EcommerceOrderManagementController extends Controller
             'status' => ['required', Rule::in(array_keys($this->saleStatusOptions()))],
         ]);
 
-        $sale->update([
-            'status' => $data['status'],
-            'paid_total' => $this->resolvedPaidTotalForStatus($sale, $data['status']),
-        ]);
+        $eventUuid = DB::transaction(function () use ($sale, $data, $events): ?string {
+            $sale = Sale::query()->lockForUpdate()->findOrFail($sale->id);
+            if ($sale->isEcommerceCashOnDelivery()) {
+                if ($data['status'] === Sale::STATUS_PAID && $sale->outstandingAmount() > 0) {
+                    throw ValidationException::withMessages(['status' => 'Registra el recaudo desde Cuentas por cobrar después de facturar el pedido.']);
+                }
+
+                if ($data['status'] === Sale::STATUS_CANCELLED && $sale->accounted_at) {
+                    throw ValidationException::withMessages(['status' => 'El pedido ya fue contabilizado. Registra una devolución para revertir la factura.']);
+                }
+            }
+
+            $sale->update([
+                'status' => $data['status'],
+                'paid_total' => $this->resolvedPaidTotalForStatus($sale, $data['status']),
+            ]);
+
+            return $sale->external_order_uuid
+                ? $events->record('pos.order.status_changed', [
+                    'external_order_uuid' => $sale->external_order_uuid,
+                    'status' => $sale->status,
+                ])
+                : null;
+        });
+
+        if ($eventUuid) {
+            $events->publish($eventUuid);
+        }
 
         return redirect()->route('ecommerce-admin.orders.show', $sale)->with('status', 'Estado del pedido actualizado.');
     }
@@ -107,14 +134,11 @@ class EcommerceOrderManagementController extends Controller
     {
         abort_unless($sale->order_source === $this->serviceSaleSource($request), 404);
 
-        if (! $this->canInvoiceSale($sale)) {
-            return redirect()
-                ->route('ecommerce-admin.orders.show', $sale)
-                ->withErrors(['order' => 'Valida el pago o completa la entrega antes de registrar la factura de este pedido.']);
-        }
-
-        DB::transaction(function () use ($request, $sale, $postingService) {
-            $sale->refresh();
+        $invoiced = DB::transaction(function () use ($request, $sale, $postingService): bool {
+            $sale = Sale::query()->lockForUpdate()->findOrFail($sale->id);
+            if (! $this->canInvoiceSale($sale)) {
+                return false;
+            }
 
             $updates = [];
             if (! $sale->invoiced_at) {
@@ -140,7 +164,15 @@ class EcommerceOrderManagementController extends Controller
             if (! empty($updates)) {
                 $sale->update($updates);
             }
+
+            return true;
         });
+
+        if (! $invoiced) {
+            return redirect()
+                ->route('ecommerce-admin.orders.show', $sale)
+                ->withErrors(['order' => 'Valida el pago o completa la entrega antes de registrar la factura de este pedido.']);
+        }
 
         return redirect()->route('ecommerce-admin.orders.index')->with('status', 'Pedido facturado y contabilizado correctamente.');
     }
@@ -177,7 +209,11 @@ class EcommerceOrderManagementController extends Controller
             return (float) $sale->total;
         }
 
-        if ($method === 'contraentrega' && in_array($status, [Sale::STATUS_PAID, Sale::STATUS_DELIVERED], true)) {
+        if ($method === Payment::METHOD_CASH_ON_DELIVERY && $sale->order_source === Sale::SOURCE_ECOMMERCE) {
+            return $sale->receivablePaidTotal();
+        }
+
+        if ($method === Payment::METHOD_CASH_ON_DELIVERY && in_array($status, [Sale::STATUS_PAID, Sale::STATUS_DELIVERED], true)) {
             return (float) $sale->total;
         }
 
@@ -192,7 +228,7 @@ class EcommerceOrderManagementController extends Controller
             return in_array($sale->status, [Sale::STATUS_PAID, Sale::STATUS_PROCESSING, Sale::STATUS_SHIPPED, Sale::STATUS_DELIVERED], true);
         }
 
-        if ($method === 'contraentrega') {
+        if ($method === Payment::METHOD_CASH_ON_DELIVERY) {
             return in_array($sale->status, [Sale::STATUS_PAID, Sale::STATUS_DELIVERED], true);
         }
 

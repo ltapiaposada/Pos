@@ -21,14 +21,18 @@ class JournalEntryRequest extends FormRequest
             'lines' => ['required', 'array', 'min:2'],
             'lines.*.accounting_account_id' => ['required', 'integer', 'exists:accounting_accounts,id'],
             'lines.*.description' => ['nullable', 'string', 'max:255'],
-            'lines.*.debit' => ['required', 'numeric', 'min:0'],
-            'lines.*.credit' => ['required', 'numeric', 'min:0'],
+            'lines.*.debit' => ['nullable', 'numeric', 'min:0'],
+            'lines.*.credit' => ['nullable', 'numeric', 'min:0'],
         ];
     }
 
     public function withValidator(Validator $validator): void
     {
         $validator->after(function (Validator $validator): void {
+            if ($validator->errors()->isNotEmpty()) {
+                return;
+            }
+
             $lines = collect($this->input('lines', []));
 
             $totalDebit = $lines->sum(fn ($line) => (float) ($line['debit'] ?? 0));

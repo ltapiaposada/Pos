@@ -120,6 +120,156 @@
         @apply flex flex-wrap items-center gap-2;
     }
 
+    .appointment-filter {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: end;
+        gap: 0.75rem;
+    }
+
+    .appointment-filter__field {
+        display: grid;
+        gap: 0.35rem;
+        min-width: 11.5rem;
+    }
+
+    .appointment-filter__field > span {
+        color: rgb(var(--base-content) / 0.6);
+        font-size: 0.7rem;
+        font-weight: 700;
+        letter-spacing: 0.055em;
+        text-transform: uppercase;
+    }
+
+    .appointment-filter__field .input,
+    .appointment-filter__field .select {
+        width: 15rem;
+    }
+
+    .appointment-filter__actions {
+        display: flex;
+        align-items: center;
+        align-self: flex-end;
+        gap: 0.5rem;
+    }
+
+    .appointment-results {
+        border-top: 1px solid rgb(var(--base-200) / 0.8);
+        padding: 1rem 1.5rem;
+    }
+
+    .appointment-blackout-dialog {
+        width: min(34rem, calc(100vw - 2rem));
+        border: 1px solid rgb(var(--base-300) / 0.8);
+        border-radius: 1.25rem;
+        background: rgb(var(--base-100));
+        color: rgb(var(--base-content));
+        padding: 0;
+        box-shadow: 0 24px 70px rgba(15, 23, 42, 0.32);
+    }
+
+    .appointment-blackout-dialog::backdrop {
+        background: rgba(15, 23, 42, 0.58);
+        backdrop-filter: blur(2px);
+    }
+
+    .appointment-blackout-dialog__head {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 1rem;
+        border-bottom: 1px solid rgb(var(--base-200));
+        padding: 1.25rem 1.5rem;
+    }
+
+    .appointment-blackout-dialog__head h2 {
+        margin: 0;
+        font-size: 1.125rem;
+        font-weight: 700;
+    }
+
+    .appointment-blackout-dialog__head p,
+    .appointment-calendar__summary {
+        margin: 0.35rem 0 0;
+        color: rgb(var(--base-content) / 0.65);
+        font-size: 0.875rem;
+        line-height: 1.45;
+    }
+
+    .appointment-calendar__toolbar {
+        display: grid;
+        grid-template-columns: 2.5rem 1fr 2.5rem;
+        align-items: center;
+        gap: 0.75rem;
+        padding: 1.25rem 1.5rem 0.75rem;
+        text-align: center;
+        text-transform: capitalize;
+    }
+
+    .appointment-calendar__weekdays,
+    .appointment-calendar {
+        display: grid;
+        grid-template-columns: repeat(7, minmax(0, 1fr));
+        gap: 0.35rem;
+        padding-inline: 1.5rem;
+    }
+
+    .appointment-calendar__weekdays {
+        color: rgb(var(--base-content) / 0.55);
+        font-size: 0.68rem;
+        font-weight: 700;
+        text-align: center;
+        text-transform: uppercase;
+    }
+
+    .appointment-calendar {
+        padding-bottom: 0.75rem;
+    }
+
+    .appointment-calendar__day,
+    .appointment-calendar__empty {
+        aspect-ratio: 1;
+        border-radius: 0.65rem;
+    }
+
+    .appointment-calendar__day {
+        border: 1px solid transparent;
+        background: transparent;
+        color: rgb(var(--base-content));
+        cursor: pointer;
+        font-size: 0.875rem;
+        font-weight: 600;
+    }
+
+    .appointment-calendar__day:hover:not(:disabled) {
+        border-color: rgb(var(--primary) / 0.45);
+        background: rgb(var(--primary) / 0.12);
+    }
+
+    .appointment-calendar__day.is-selected {
+        border-color: rgb(var(--error) / 0.65);
+        background: rgb(var(--error) / 0.18);
+        color: rgb(var(--error));
+    }
+
+    .appointment-calendar__day:disabled {
+        color: rgb(var(--base-content) / 0.22);
+        cursor: not-allowed;
+    }
+
+    .appointment-calendar__summary {
+        border-top: 1px solid rgb(var(--base-200));
+        padding: 0.85rem 1.5rem;
+    }
+
+    .appointment-blackout-dialog__actions {
+        display: flex;
+        justify-content: flex-end;
+        gap: 0.5rem;
+        border-top: 1px solid rgb(var(--base-200));
+        padding: 1rem 1.5rem;
+    }
+
     .page-actions form {
         @apply m-0 flex items-center gap-2;
     }
@@ -190,6 +340,11 @@
 
         .page-actions .join .btn {
             flex: 0 0 auto;
+        }
+
+        .appointment-filter__field .input,
+        .appointment-filter__field .select {
+            width: 100%;
         }
 
         .overflow-x-auto {
@@ -1537,6 +1692,55 @@
         background-color: rgba(148, 163, 184, 0.18);
     }
 
+    /* Cargador de imágenes del formulario de productos */
+    body.dark-mode .product-image-uploader,
+    html[data-bs-theme="dark"] .product-image-uploader {
+        border-color: rgba(71, 85, 105, 0.72) !important;
+        background: rgba(15, 23, 42, 0.72) !important;
+    }
+
+    body.dark-mode .product-image-preview,
+    html[data-bs-theme="dark"] .product-image-preview {
+        border-color: rgba(71, 85, 105, 0.8) !important;
+        background: #0b1220 !important;
+    }
+
+    body.dark-mode .upload-dropzone,
+    html[data-bs-theme="dark"] .upload-dropzone {
+        border-color: rgba(96, 165, 250, 0.72) !important;
+        background: linear-gradient(145deg, rgba(30, 41, 59, 0.92), rgba(15, 23, 42, 0.96)) !important;
+    }
+
+    body.dark-mode .upload-dropzone:hover,
+    html[data-bs-theme="dark"] .upload-dropzone:hover {
+        border-color: #60a5fa !important;
+        box-shadow: 0 10px 24px rgba(59, 130, 246, 0.22) !important;
+    }
+
+    body.dark-mode .upload-dropzone.is-selected,
+    html[data-bs-theme="dark"] .upload-dropzone.is-selected {
+        border-color: #4ade80 !important;
+        background: linear-gradient(145deg, rgba(20, 83, 45, 0.5), rgba(15, 23, 42, 0.96)) !important;
+    }
+
+    body.dark-mode .upload-dropzone__icon,
+    html[data-bs-theme="dark"] .upload-dropzone__icon {
+        background: rgba(59, 130, 246, 0.24) !important;
+        color: #93c5fd !important;
+    }
+
+    body.dark-mode .upload-dropzone__title,
+    body.dark-mode .upload-file-name,
+    html[data-bs-theme="dark"] .upload-dropzone__title,
+    html[data-bs-theme="dark"] .upload-file-name {
+        color: #f1f5f9 !important;
+    }
+
+    body.dark-mode .upload-dropzone__subtitle,
+    html[data-bs-theme="dark"] .upload-dropzone__subtitle {
+        color: #cbd5e1 !important;
+    }
+
     body.dark-mode .dropdown-menu,
     body.dark-mode .dropdown-content {
         background-color: #0f172a;
@@ -2082,5 +2286,186 @@
         .center-confirm__actions .btn {
             width: 100%;
         }
+    }
+}
+/* Confirmación de facturación de citas: funciona sin scripts de navegación. */
+.appointment-invoice-modal {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 3000;
+    align-items: center;
+    justify-content: center;
+    padding: 1rem;
+}
+
+.appointment-invoice-modal:target {
+    display: flex;
+}
+
+.appointment-invoice-modal__backdrop {
+    position: absolute;
+    inset: 0;
+    background: rgb(15 23 42 / 72%);
+}
+
+.appointment-invoice-modal__card {
+    position: relative;
+    z-index: 1;
+    width: min(100%, 30rem);
+    padding: 1.5rem;
+    color: rgb(var(--base-content));
+    background: rgb(var(--base-100));
+    border: 1px solid rgb(var(--base-300));
+    border-radius: 1rem;
+    box-shadow: 0 24px 70px rgb(0 0 0 / 30%);
+}
+
+/* Horarios de la agenda: en celular cada turno se muestra como tarjeta en vez de tabla ancha. */
+@media (max-width: 767px) {
+    .schedule-table,
+    .responsive-table-shell > .table.schedule-table {
+        width: 100%;
+        min-width: 0 !important;
+    }
+
+    .schedule-table,
+    .schedule-table tbody {
+        display: block;
+    }
+
+    .schedule-table thead {
+        display: none;
+    }
+
+    .schedule-table tr {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0.6rem 0.75rem;
+        padding: 0.85rem 0;
+        border-bottom: 1px solid rgb(var(--base-300) / 0.7);
+    }
+
+    .schedule-table td,
+    .responsive-table-shell > .table.schedule-table td {
+        display: block;
+        padding: 0;
+        border: 0;
+        background: transparent;
+        white-space: normal;
+    }
+
+    .schedule-table td.schedule-day {
+        grid-column: 1 / -1;
+        padding-top: 0.35rem;
+        font-size: 1rem;
+    }
+
+    .schedule-table td.schedule-duration {
+        grid-column: 1 / -1;
+    }
+
+    .schedule-table td[data-label]::before {
+        content: attr(data-label);
+        display: block;
+        margin-bottom: 0.3rem;
+        font-size: 0.7rem;
+        font-weight: 600;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        opacity: 0.6;
+    }
+
+    .schedule-table td .input,
+    .schedule-table td .select {
+        width: 100%;
+    }
+}
+
+/* Nombres de empresa largos en el menú lateral: se recortan con puntos suspensivos. */
+.app-sidebar .sidebar-brand .brand-link {
+    min-width: 0;
+    max-width: 100%;
+    overflow: hidden;
+}
+
+.app-sidebar .sidebar-brand .brand-text {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* Tablas marcadas con .table-stack: en celular cada fila se muestra como tarjeta con la etiqueta de cada dato. */
+@media (max-width: 640px) {
+    .responsive-table-shell > .table.table-stack,
+    .table.table-stack {
+        width: 100%;
+        min-width: 0 !important;
+    }
+
+    .table.table-stack,
+    .table.table-stack tbody,
+    .table.table-stack tr,
+    .table.table-stack td {
+        display: block;
+        width: 100%;
+    }
+
+    .table.table-stack thead {
+        display: none;
+    }
+
+    .table.table-stack tbody tr {
+        margin-bottom: 0.75rem;
+        padding: 0.35rem 0.85rem;
+        border: 1px solid rgb(var(--base-300) / 0.8);
+        border-radius: 0.85rem;
+        background: rgb(var(--base-100));
+    }
+
+    .responsive-table-shell > .table.table-stack td,
+    .table.table-stack td {
+        position: relative;
+        min-height: 2.1rem;
+        padding: 0.5rem 0 0.5rem 42%;
+        border: 0;
+        text-align: left;
+        white-space: normal !important;
+        overflow-wrap: anywhere;
+    }
+
+    .table.table-stack td * {
+        white-space: normal !important;
+    }
+
+    .table.table-stack td + td {
+        border-top: 1px solid rgb(var(--base-300) / 0.5);
+    }
+
+    .table.table-stack td::before {
+        content: attr(data-label);
+        position: absolute;
+        top: 0.6rem;
+        left: 0;
+        width: 39%;
+        overflow-wrap: normal;
+        font-size: 0.68rem;
+        font-weight: 600;
+        letter-spacing: 0.03em;
+        text-transform: uppercase;
+        opacity: 0.6;
+    }
+
+    .table.table-stack td[data-label=''] {
+        padding-left: 0;
+    }
+
+    .table.table-stack td[data-label='']::before {
+        display: none;
+    }
+
+    .responsive-table-shell:has(> .table.table-stack) {
+        overflow-x: visible;
     }
 }

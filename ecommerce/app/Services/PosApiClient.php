@@ -25,9 +25,78 @@ class PosApiClient
         return $this->request()->get("/api/v1/tenants/{$tenantUuid}/catalog")->throw()->json();
     }
 
+    /** @return array<string, mixed> */
+    public function storefrontTheme(string $tenantUuid): array
+    {
+        return $this->request()->get("/api/v1/tenants/{$tenantUuid}/storefront-theme")->throw()->json('palette') ?? [];
+    }
+
     public function availability(string $tenantUuid): array
     {
         return $this->request()->get("/api/v1/tenants/{$tenantUuid}/availability")->throw()->json();
+    }
+
+    /** @param array{product_id?: int, product_ids?: list<int>, barber_user_id?: int|null, booking_code?: string|null} $filters */
+    public function appointmentSlots(string $tenantUuid, string $date, array $filters): array
+    {
+        return $this->request()
+            ->get("/api/v1/tenants/{$tenantUuid}/appointment-slots", array_filter($filters + ['date' => $date], fn ($value) => $value !== null))
+            ->throw()
+            ->json();
+    }
+
+    /** @param array{product_id?: int, product_ids?: list<int>, barber_user_id?: int|null, booking_code?: string|null} $filters */
+    public function appointmentDates(string $tenantUuid, array $filters): array
+    {
+        return $this->request()
+            ->get("/api/v1/tenants/{$tenantUuid}/appointment-dates", array_filter($filters, fn ($value) => $value !== null))
+            ->throw()
+            ->json();
+    }
+
+    /** @return list<array{id: int, name: string}> */
+    public function appointmentBarbers(string $tenantUuid): array
+    {
+        return $this->request()->get("/api/v1/tenants/{$tenantUuid}/appointment-barbers")->throw()->json('barbers') ?? [];
+    }
+
+    public function validateAppointmentBookingCode(string $tenantUuid, string $token): void
+    {
+        $this->request()->get("/api/v1/tenants/{$tenantUuid}/appointment-booking-codes/{$token}")->throw();
+    }
+
+    public function appointmentCandidates(string $tenantUuid, array $booking): array
+    {
+        return $this->request()
+            ->post("/api/v1/tenants/{$tenantUuid}/appointment-candidates", $booking)
+            ->throw()
+            ->json('slots');
+    }
+
+    public function createAppointment(string $tenantUuid, array $appointment): array
+    {
+        return $this->request()
+            ->post("/api/v1/tenants/{$tenantUuid}/appointments", $appointment)
+            ->throw()
+            ->json('appointment');
+    }
+
+    /** @return array<int, array<string, mixed>> */
+    public function customerAppointments(string $tenantUuid, string $externalCustomerUuid): array
+    {
+        return $this->request()
+            ->get("/api/v1/tenants/{$tenantUuid}/customers/{$externalCustomerUuid}/appointments")
+            ->throw()
+            ->json('appointments');
+    }
+
+    /** @return array<string, mixed> */
+    public function cancelCustomerAppointment(string $tenantUuid, string $externalCustomerUuid, int $appointmentId): array
+    {
+        return $this->request()
+            ->post("/api/v1/tenants/{$tenantUuid}/customers/{$externalCustomerUuid}/appointments/{$appointmentId}/cancel")
+            ->throw()
+            ->json('appointment');
     }
 
     /** @param array<string, mixed> $contact */

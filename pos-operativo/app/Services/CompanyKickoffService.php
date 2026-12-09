@@ -3,7 +3,6 @@
 namespace App\Services;
 
 use App\Models\Branch;
-use App\Models\Category;
 use App\Models\Company;
 use App\Models\Customer;
 use Database\Seeders\AccountingSeeder;
@@ -40,16 +39,6 @@ class CompanyKickoffService
                 'address' => $company->address,
                 'phone' => $company->phone,
             ]);
-        }
-
-        foreach ([
-            ['name' => 'Bebidas', 'description' => 'Bebidas y refrescos'],
-            ['name' => 'Snacks', 'description' => 'Snacks y botanas'],
-        ] as $category) {
-            Category::withoutGlobalScopes()->updateOrCreate(
-                ['company_id' => $company->id, 'name' => $category['name']],
-                ['description' => $category['description']]
-            );
         }
 
         $customer = Customer::withoutGlobalScopes()->withTrashed()->firstOrNew([

@@ -28,7 +28,7 @@
     </head>
     <body>
         @php
-            $business = \App\Models\Setting::getValue('business', []);
+            $business = \App\Models\Setting::businessProfile();
             $logoUrl = $business['logo_url'] ?? null;
         @endphp
         <div class="ticket">

@@ -2,7 +2,7 @@
 
 @section('content')
     @php
-        $business = \App\Models\Setting::getValue('business', []);
+        $business = \App\Models\Setting::businessProfile();
         $logoUrl = $business['logo_url'] ?? null;
     @endphp
 
@@ -16,6 +16,11 @@
                 <p class="page-subtitle">Detalle de venta y pagos</p>
             </div>
             <div class="page-actions">
+                @can('process_return')
+                    <a href="{{ route('returns.create', ['sale_id' => $sale->id]) }}" class="btn btn-outline">
+                        Preparar devolución
+                    </a>
+                @endcan
                 <a
                     href="{{ route('sales.ticket', $sale) }}"
                     class="btn btn-primary"
@@ -32,7 +37,7 @@
             <div class="panel-body">
                 <h2 class="text-sm font-semibold">Items</h2>
                 <div class="overflow-x-auto">
-                    <table class="table table-sm mt-3">
+                    <table class="table table-stack table-sm mt-3">
                         <thead>
                             <tr>
                                 <th>Producto</th>
@@ -74,8 +79,11 @@
                     <div class="flex justify-between"><span>Descuentos</span><span>${{ number_format($sale->discount_total, 2) }}</span></div>
                     <div class="flex justify-between"><span>Impuestos</span><span>${{ number_format($sale->tax_total, 2) }}</span></div>
                     <div class="flex justify-between font-semibold"><span>Total</span><span>${{ number_format($sale->total, 2) }}</span></div>
-                    <div class="flex justify-between"><span>Pagado</span><span>${{ number_format($sale->paid_total, 2) }}</span></div>
-                    <div class="flex justify-between"><span>Saldo</span><span>${{ number_format(max(0, (float) $sale->total - (float) $sale->paid_total), 2) }}</span></div>
+                    <div class="flex justify-between"><span>Pagado</span><span>${{ number_format($sale->receivablePaidTotal(), 2) }}</span></div>
+                    @if ((float) $sale->return_credit_total > 0)
+                        <div class="flex justify-between"><span>Abono a la deuda por devolución</span><span>${{ number_format($sale->return_credit_total, 2) }}</span></div>
+                    @endif
+                    <div class="flex justify-between"><span>Saldo</span><span>${{ number_format($sale->outstandingAmount(), 2) }}</span></div>
                     <div class="flex justify-between"><span>Cambio</span><span>${{ number_format($sale->change_total, 2) }}</span></div>
                 </div>
                 <div class="mt-4">
@@ -88,14 +96,26 @@
                     @endif
 
                     <div class="mt-4">
+                        @php
+                            $creditGranted = $sale->payments->where('method', \App\Models\Payment::METHOD_CREDIT)->sum('amount');
+                            $collectedPayments = $sale->payments->where('method', '!=', \App\Models\Payment::METHOD_CREDIT)->whereNull('voided_at');
+                        @endphp
+                        @if ($creditGranted > 0)
+                            <div class="mb-3 flex justify-between text-sm">
+                                <span>Crédito otorgado</span>
+                                <span>${{ number_format($creditGranted, 2) }}</span>
+                            </div>
+                        @endif
                         <h3 class="text-xs font-semibold uppercase text-base-content/60">Pagos</h3>
                         <ul class="mt-2 text-sm space-y-1">
-                            @foreach ($sale->payments as $payment)
+                            @forelse ($collectedPayments as $payment)
                                 <li class="flex justify-between">
-                                    <span>{{ $payment->method === 'cash' ? 'Efectivo' : ($payment->method === 'card' ? 'Tarjeta' : ($payment->method === 'transfer' ? 'Transferencia' : ($payment->method === 'credit' ? 'Credito' : strtoupper($payment->method)))) }}</span>
+                                    <span>{{ \App\Models\Payment::methodLabel($payment->method) }}</span>
                                     <span>${{ number_format($payment->amount, 2) }}</span>
                                 </li>
-                            @endforeach
+                            @empty
+                                <li class="text-base-content/60">Sin pagos registrados.</li>
+                            @endforelse
                         </ul>
                     </div>
                 </div>

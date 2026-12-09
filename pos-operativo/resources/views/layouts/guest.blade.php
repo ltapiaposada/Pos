@@ -11,7 +11,7 @@
     </head>
     <body data-theme="pos" class="min-h-screen pos-app-bg antialiased">
         @php
-            $business = \App\Models\Setting::getValue('business', []);
+            $business = \App\Models\Setting::businessProfile();
             $logoUrl = $business['logo_url'] ?? null;
             $businessName = $business['name'] ?? config('app.name', 'Punto de venta');
         @endphp

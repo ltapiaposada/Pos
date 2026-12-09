@@ -156,11 +156,12 @@
     </div>
     <div class="sm:col-span-2">
         <label class="field-label">Imagen del producto</label>
-        <div class="rounded-xl border border-slate-200 bg-slate-50/80 p-4">
+        <div class="product-image-uploader rounded-xl border border-slate-200 bg-slate-50/80 p-4">
             <div class="grid gap-4 sm:grid-cols-[180px_1fr] sm:items-start">
                 <div>
                     <img
                         id="product-image-preview"
+                        class="product-image-preview"
                         src="{{ $currentImage ?: asset('images/product-placeholder.svg') }}"
                         alt="Imagen de producto"
                         style="width: 160px; height: 160px; object-fit: cover; border-radius: 12px; border: 1px solid #cbd5e1; background: #fff;"

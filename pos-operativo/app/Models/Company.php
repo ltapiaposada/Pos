@@ -41,17 +41,23 @@ class Company extends Model
 
     public function companyType()
     {
-        return $this->belongsTo(CompanyType::class);
+        $type = new CompanyType;
+
+        return $this->newBelongsTo($type->newQuery(), $this, 'company_type_id', $type->getKeyName(), __FUNCTION__);
     }
 
     public function branches()
     {
-        return $this->hasMany(Branch::class);
+        $branch = new Branch;
+
+        return $this->newHasMany($branch->newQuery(), $this, $branch->qualifyColumn('company_id'), $this->getKeyName());
     }
 
     public function users()
     {
-        return $this->hasMany(User::class);
+        $user = new User;
+
+        return $this->newHasMany($user->newQuery(), $this, $user->qualifyColumn('company_id'), $this->getKeyName());
     }
 
     public function subscriptions()

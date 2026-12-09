@@ -20,11 +20,13 @@ abstract class TestCase extends BaseTestCase
             $table->uuid('tenant_uuid')->unique();
             $table->string('name');
             $table->string('status')->default('active');
+            $table->string('domain')->nullable()->unique();
             $table->timestamps();
         });
         Schema::connection('administracion')->create('platform_services', function ($table): void {
             $table->id();
             $table->string('slug')->unique();
+            $table->string('pos_profile')->nullable();
             $table->string('name');
             $table->timestamps();
         });

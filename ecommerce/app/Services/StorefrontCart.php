@@ -2,8 +2,6 @@
 
 namespace App\Services;
 
-use App\Models\CatalogProduct;
-use App\Models\Storefront;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 
@@ -20,16 +18,21 @@ class StorefrontCart
         return (int) $this->items($companyId)->sum('quantity');
     }
 
-    public function add(CatalogProduct $product, int|float $quantity, ?int $variantId = null): void
+    /** @param array<string, mixed> $product */
+    public function add(int $companyId, array $product, int|float $quantity, ?int $variantId = null, ?string $appointmentAt = null): void
     {
-        abort_unless($product->is_active, 422, 'Este producto ya no está disponible.');
+        abort_unless($product['is_active'] ?? false, 422, 'Este producto ya no está disponible.');
 
-        $payload = $product->payload ?? [];
+        $payload = $product['payload'] ?? [];
         $variant = collect($payload['variants'] ?? [])->firstWhere('id', $variantId);
-        $lineKey = $product->id.':'.($variant['id'] ?? 'base');
-        $items = $this->items($product->company_id)->all();
-        $unitPrice = (float) ($variant['price'] ?? $product->price);
-        $stock = $product->stock === null ? null : (float) $product->stock;
+        $isAppointment = ($payload['product_type'] ?? null) === 'service';
+        abort_if($isAppointment && blank($appointmentAt), 422, 'Selecciona la fecha y hora para reservar este servicio.');
+        abort_if($isAppointment && (float) $quantity !== 1.0, 422, 'Cada cita debe reservarse de una en una.');
+
+        $lineKey = $product['id'].':'.($variant['id'] ?? 'base').($isAppointment ? ':'.sha1((string) $appointmentAt) : '');
+        $items = $this->items($companyId)->all();
+        $unitPrice = (float) ($variant['price'] ?? $product['price']);
+        $stock = $product['stock'] === null ? null : (float) $product['stock'];
         $newQuantity = min(999, max(1, (float) (($items[$lineKey]['quantity'] ?? 0) + $quantity)));
 
         if ($stock !== null && $newQuantity > $stock) {
@@ -38,24 +41,26 @@ class StorefrontCart
 
         $items[$lineKey] = [
             'line_key' => $lineKey,
-            'catalog_product_id' => $product->id,
-            'pos_product_id' => $variant['id'] ?? $product->pos_product_id,
-            'name' => $product->name,
+            'product_id' => $product['id'],
+            'pos_product_id' => $variant['id'] ?? $product['id'],
+            'name' => $product['name'],
             'variant_name' => $variant['name'] ?? null,
-            'sku' => $variant['sku'] ?? $product->sku,
+            'sku' => $variant['sku'] ?? $product['sku'],
             'quantity' => $newQuantity,
             'unit_price' => $unitPrice,
-            'tax_rate' => (float) $product->tax_rate,
-            'currency' => $product->currency,
+            'tax_rate' => (float) $product['tax_rate'],
+            'currency' => $product['currency'],
+            'appointment_at' => $isAppointment ? $appointmentAt : null,
         ];
 
-        session([$this->key($product->company_id) => $items]);
+        session([$this->key($companyId) => $items]);
     }
 
     public function update(int $companyId, string $lineKey, int|float $quantity): void
     {
         $items = $this->items($companyId)->all();
         abort_unless(isset($items[$lineKey]), 404);
+        abort_if(! empty($items[$lineKey]['appointment_at']) && (float) $quantity !== 1.0, 422, 'Cada cita se reserva individualmente.');
         $items[$lineKey]['quantity'] = min(999, max(1, (float) $quantity));
         session([$this->key($companyId) => $items]);
     }
@@ -72,13 +77,40 @@ class StorefrontCart
         session()->forget($this->key($companyId));
     }
 
+    public function refreshPrices(int $companyId, array $catalog): void
+    {
+        $products = collect($catalog)->keyBy('id');
+        $items = $this->items($companyId)->map(function (array $line) use ($products): array {
+            $product = $products->get($line['product_id']);
+            if (! $product) {
+                return $line;
+            }
+
+            $priced = $product;
+            if ((int) $line['pos_product_id'] !== (int) $line['product_id']) {
+                $priced = collect($product['variants'] ?? [])->firstWhere('id', $line['pos_product_id']);
+                if (! $priced) {
+                    return $line;
+                }
+            }
+
+            $line['unit_price'] = (float) $priced['price'];
+            $line['tax_rate'] = (float) ($priced['tax_rate'] ?? $product['tax_rate'] ?? 0);
+            $line['currency'] = $product['currency'] ?? 'COP';
+
+            return $line;
+        });
+
+        session([$this->key($companyId) => $items->all()]);
+    }
+
     /** @return array{subtotal: float, tax: float, shipping: float, total: float, currency: string} */
-    public function summary(int $companyId, ?Storefront $storefront = null): array
+    public function summary(int $companyId, float $flatShipping = 0): array
     {
         $items = $this->items($companyId);
         $subtotal = $items->sum(fn (array $item) => $item['unit_price'] * $item['quantity']);
         $tax = $items->sum(fn (array $item) => $item['unit_price'] * $item['quantity'] * $item['tax_rate'] / 100);
-        $shipping = $items->isEmpty() ? 0 : (float) ($storefront?->flat_shipping ?? 0);
+        $shipping = $items->isEmpty() ? 0 : $flatShipping;
 
         return [
             'subtotal' => round($subtotal, 2),

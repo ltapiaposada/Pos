@@ -7,6 +7,9 @@
                 <h1 class="page-title">Caja</h1>
                 <p class="page-subtitle">Apertura, movimientos y cierre</p>
             </div>
+            @role('admin')
+                <a href="{{ route('cash-register.overview') }}" class="btn btn-primary">Cajas de la empresa</a>
+            @endrole
         </div>
     </div>
     @if ($errors->has('cash_register'))
@@ -45,7 +48,7 @@
                         </div>
                         <div>
                             <div class="text-xs text-base-content/60">Estado</div>
-                            <div class="font-semibold uppercase">{{ $session->status }}</div>
+                            <div class="font-semibold">Abierta</div>
                         </div>
                     </div>
                 @else
@@ -73,6 +76,7 @@
                 </div>
             </div>
 
+            @can('record_cash_movement')
             <div class="panel">
                 <div class="panel-body">
                     <h2 class="text-sm font-semibold">Movimiento</h2>
@@ -98,7 +102,9 @@
                     </form>
                 </div>
             </div>
+            @endcan
 
+            @can('close_cash_register')
             <div class="panel">
                 <div class="panel-body">
                     <h2 class="text-sm font-semibold">Cerrar caja</h2>
@@ -109,13 +115,17 @@
                         @csrf
                         <input type="hidden" name="branch_id" value="{{ $branchId }}">
                         <label class="field-label">Monto contado</label>
-                        <input name="closing_amount" type="number" step="0.01" min="0" class="input input-bordered w-full" placeholder="Monto contado">
+                        <input name="closing_amount" type="number" step="0.01" min="0" value="{{ old('closing_amount') }}" class="input input-bordered w-full" placeholder="Monto contado" required>
+                        @error('closing_amount')<p role="alert" class="text-sm text-error">{{ $message }}</p>@enderror
+                        @error('branch_id')<p role="alert" class="text-sm text-error">{{ $message }}</p>@enderror
                         <label class="field-label">Motivo de diferencia</label>
-                        <textarea name="difference_reason" class="textarea textarea-bordered w-full" rows="2" placeholder="Obligatorio si hay sobrante o faltante"></textarea>
-                        <button class="btn btn-danger w-full">Cerrar</button>
+                        <textarea name="difference_reason" class="textarea textarea-bordered w-full" rows="2" placeholder="Obligatorio si hay sobrante o faltante">{{ old('difference_reason') }}</textarea>
+                        @error('difference_reason')<p role="alert" class="text-sm text-error">{{ $message }}</p>@enderror
+                        <button type="submit" class="btn btn-danger w-full" @disabled(! $session)>Cerrar caja</button>
                     </form>
                 </div>
             </div>
+            @endcan
         </div>
     </div>
 
@@ -127,7 +137,7 @@
                     <p class="mt-3 text-sm text-base-content/60">Aún no hay movimientos registrados.</p>
                 @else
                     <div class="mt-3 overflow-x-auto">
-                        <table class="table table-sm">
+                        <table class="table table-stack table-sm">
                             <thead><tr><th>Hora</th><th>Tipo</th><th>Clase</th><th>Motivo</th><th>Usuario</th><th class="text-right">Valor</th></tr></thead>
                             <tbody>
                                 @foreach ($summary['movements'] as $movement)
@@ -165,7 +175,7 @@
             <div class="panel-body">
                 <h2 class="text-sm font-semibold">Últimos cierres</h2>
                 <div class="mt-3 overflow-x-auto">
-                    <table class="table table-sm">
+                    <table class="table table-stack table-sm">
                         <thead><tr><th>Fecha</th><th>Esperado</th><th>Contado</th><th>Diferencia</th><th>Motivo</th></tr></thead>
                         <tbody>@foreach ($closedSessions as $closedSession)<tr>
                             <td>{{ $closedSession->closed_at?->format('d/m/Y H:i') }}</td>

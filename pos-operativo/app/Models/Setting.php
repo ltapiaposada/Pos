@@ -61,6 +61,43 @@ class Setting extends Model
         unset(static::$resolved[($companyId ?? 'global').':'.$key]);
     }
 
+    /**
+     * Combina las preferencias locales del POS con los datos corporativos
+     * consultados directamente desde Administración, que es su fuente única.
+     */
+    public static function businessProfile(?int $companyId = null): array
+    {
+        $companyId ??= CompanyContext::companyIdForScopedReads();
+        $business = static::getValue('business', [], $companyId);
+        $business = is_array($business) ? $business : [];
+        unset($business['name'], $business['nit'], $business['email'], $business['phone'], $business['address'], $business['logo_url'], $business['payment_qr_url']);
+
+        if ($companyId === null) {
+            return $business;
+        }
+
+        $company = Company::withoutGlobalScopes()->find($companyId);
+        if (! $company) {
+            return $business;
+        }
+
+        $assets = CompanyAsset::withoutGlobalScopes()
+            ->where('company_id', $companyId)
+            ->whereIn('type', [CompanyAsset::TYPE_LOGO, CompanyAsset::TYPE_PAYMENT_QR])
+            ->get()
+            ->keyBy('type');
+
+        return array_replace($business, [
+            'name' => $company->name,
+            'nit' => $company->identification ?? '',
+            'email' => $company->email ?? '',
+            'phone' => $company->phone ?? '',
+            'address' => $company->address ?? '',
+            'logo_url' => $assets->get(CompanyAsset::TYPE_LOGO)?->url,
+            'payment_qr_url' => $assets->get(CompanyAsset::TYPE_PAYMENT_QR)?->url,
+        ]);
+    }
+
     public function company()
     {
         return $this->belongsTo(Company::class);

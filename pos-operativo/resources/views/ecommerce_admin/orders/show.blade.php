@@ -17,8 +17,8 @@
             'transfer', 'qr' => $order->status === \App\Models\Sale::STATUS_PENDING
                 ? 'Valida la referencia antes de confirmar y facturar.'
                 : 'Pago manual validado para continuar el flujo del pedido.',
-            'contraentrega' => $order->status === \App\Models\Sale::STATUS_DELIVERED
-                ? 'Cobro completado en la entrega.'
+            'contraentrega' => $order->order_source === \App\Models\Sale::SOURCE_ECOMMERCE
+                ? 'Después de facturar el pedido, registra el dinero recibido desde Cuentas por cobrar.'
                 : 'El cobro se completa al entregar el pedido.',
             default => 'Metodo heredado o no recomendado para el storefront actual.',
         };
@@ -108,7 +108,12 @@
                     <div><strong>Email:</strong> {{ $order->customer?->email }}</div>
                     <div><strong>Pago:</strong> {{ $paymentLabels[$order->payments->first()?->method ?? ''] ?? 'Sin registrar' }}</div>
                     <div><strong>Referencia:</strong> {{ $paymentReference ?: 'Sin referencia' }}</div>
-                    <div><strong>Estado de cobro:</strong> {{ round((float) $order->paid_total, 2) >= round((float) $order->total, 2) ? 'Validado' : 'Pendiente de validacion' }}</div>
+                    <div><strong>Estado de cobro:</strong> {{ $order->outstandingAmount() <= 0 ? 'Sin saldo pendiente' : 'Pendiente de cobro' }}</div>
+                    @if ($paymentMethod === 'contraentrega' && $order->order_source === \App\Models\Sale::SOURCE_ECOMMERCE && $order->invoiced_at && $order->accounted_at && $order->outstandingAmount() > 0)
+                        @can('manage_accounting')
+                            <a class="btn btn-outline btn-sm" href="{{ route('accounting.receivables.index') }}">Ir a Cuentas por cobrar</a>
+                        @endcan
+                    @endif
                     <div class="text-xs text-base-content/60">{{ $paymentHint }}</div>
                     <div><strong>Direccion:</strong> {{ $order->delivery_address ?: 'Sin direccion' }}</div>
                     <div><strong>Nota:</strong> {{ $order->customer_note ?: 'Sin nota' }}</div>

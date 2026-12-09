@@ -23,6 +23,7 @@ class InternalTenantApiTest extends TestCase
         $tenant = AdministrativeTenant::create([
             'tenant_uuid' => '018f0a50-7ec4-7e72-b7d1-0c4f2a8f4f1b',
             'name' => 'Empresa Demo',
+            'domain' => 'demo.test',
         ]);
         $this->grantStorefrontAccess($tenant);
 

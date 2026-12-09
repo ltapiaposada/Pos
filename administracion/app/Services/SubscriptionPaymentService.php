@@ -11,11 +11,12 @@ class SubscriptionPaymentService
     {
         $subscription->loadMissing(['plan', 'payments']);
         $payments = $subscription->payments->where('status', '!=', 'void');
-        $paidTotal = (float) $payments->where('status', 'paid')->sum('amount');
+        $paidPayments = $payments->where('status', 'paid');
+        $paidTotal = (float) $paidPayments->sum('amount');
         $requiredAmount = (float) ($subscription->plan?->price ?? 0);
 
         $paymentStatus = match (true) {
-            $paidTotal > 0 && ($requiredAmount <= 0 || $paidTotal >= $requiredAmount) => 'paid',
+            $paidPayments->isNotEmpty() && $paidTotal >= $requiredAmount => 'paid',
             $payments->contains('status', 'overdue') => 'overdue',
             default => 'pending',
         };

@@ -21,14 +21,14 @@ class TenantController extends Controller
         ]);
 
         $tenant = AdministrativeTenant::where('tenant_uuid', $data['tenant_uuid'])->firstOrFail();
-        abort_unless(app(AdministrativeAccessService::class)->canUseStorefront($tenant), 422, 'POS y e-commerce deben estar habilitados y pagados antes de aprovisionar la tienda.');
+        abort_unless(app(AdministrativeAccessService::class)->canUseStorefront($tenant), 422, 'E-commerce debe estar habilitado y el plan principal de POS u Óptica debe estar activo y pagado antes de aprovisionar la tienda.');
 
-        if (! empty($data['domain'])) {
-            Storefront::firstOrCreate(
-                ['domain' => mb_strtolower($data['domain'])],
-                ['company_id' => $tenant->id, 'status' => 'enabled']
-            );
-        }
+        abort_unless(filled($tenant->domain), 422, 'Registra el dominio de la compañía en Administración.');
+
+        Storefront::updateOrCreate(
+            ['company_id' => $tenant->id],
+            ['domain' => mb_strtolower($tenant->domain), 'status' => 'enabled']
+        );
 
         return response()->json(['tenant_uuid' => $tenant->tenant_uuid], 201);
     }
@@ -42,6 +42,7 @@ class TenantController extends Controller
             'coupons' => ['nullable', 'array'],
         ]);
         $tenant = AdministrativeTenant::where('tenant_uuid', $tenantUuid)->firstOrFail();
+        abort_unless(filled($tenant->domain) && mb_strtolower($data['domain']) === mb_strtolower($tenant->domain), 422, 'El dominio debe coincidir con el registrado en Administración.');
         $storefront = Storefront::updateOrCreate(
             ['company_id' => $tenant->id],
             [

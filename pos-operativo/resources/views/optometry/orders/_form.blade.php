@@ -5,7 +5,11 @@
     $patientSearchLabel = $selectedPatient
         ? trim($selectedPatient->name.($selectedPatient->document ? ' - '.$selectedPatient->document : ''))
         : '';
-    $selectedClinicalRecordId = (int) old('clinical_record_id', $order->clinical_record_id ?? $record?->id ?? 0);
+    $initialClinicalRecordId = (int) old('clinical_record_id', $order->clinical_record_id ?? $selectedClinicalRecordId ?? 0);
+    $initialClinicalRecord = $clinicalRecords->firstWhere('id', $initialClinicalRecordId);
+    $initialClinicalRecordLabel = $initialClinicalRecord
+        ? '#'.$initialClinicalRecord->id.' - '.optional($initialClinicalRecord->examined_at)->format('d/m/Y H:i').' - '.\Illuminate\Support\Str::limit((string) $initialClinicalRecord->reason_for_consultation, 60)
+        : null;
 @endphp
 
 <div
@@ -25,10 +29,17 @@
         patientSearch: @js($patientSearchLabel),
         filteredPatients: [],
         patientDropdownOpen: false,
-        clinicalRecordId: @js($selectedClinicalRecordId ? (string) $selectedClinicalRecordId : ''),
+        initialClinicalRecordId: @js($initialClinicalRecordId ? (string) $initialClinicalRecordId : ''),
+        initialClinicalRecordCustomerId: @js($initialClinicalRecord?->customer_id ? (string) $initialClinicalRecord->customer_id : ''),
+        clinicalRecordId: @js($initialClinicalRecordId ? (string) $initialClinicalRecordId : ''),
         init() {
             this.filterPatients();
             this.ensureClinicalRecordMatchesPatient();
+            this.$nextTick(() => {
+                if (this.initialClinicalRecordId !== '') {
+                    this.clinicalRecordId = this.initialClinicalRecordId;
+                }
+            });
         },
         get filteredClinicalRecords() {
             if (!this.patientId) {
@@ -124,18 +135,37 @@
     </div>
     <div>
         <label class="field-label">Historia clinica relacionada</label>
-        <select name="clinical_record_id" x-model="clinicalRecordId" class="select select-bordered w-full">
+        <select name="clinical_record_id" x-ref="clinicalRecord" x-model="clinicalRecordId" class="select select-bordered w-full">
             <option value="">Sin historia relacionada</option>
-            <template x-for="clinicalRecord in filteredClinicalRecords" :key="clinicalRecord.id">
-                <option :value="String(clinicalRecord.id)" x-text="clinicalRecord.label"></option>
+            @if ($initialClinicalRecord)
+                <option
+                    value="{{ $initialClinicalRecord->id }}"
+                    selected
+                    :disabled="String(patientId) !== String(initialClinicalRecordCustomerId)"
+                    :hidden="String(patientId) !== String(initialClinicalRecordCustomerId)"
+                >{{ $initialClinicalRecordLabel }}</option>
+            @endif
+            <template x-for="clinicalRecord in filteredClinicalRecords.filter((clinicalRecord) => String(clinicalRecord.id) !== String(initialClinicalRecordId))" :key="clinicalRecord.id">
+                <option
+                    :value="String(clinicalRecord.id)"
+                    :selected="String(clinicalRecord.id) === String(clinicalRecordId)"
+                    x-text="clinicalRecord.label"
+                ></option>
             </template>
         </select>
         <p class="mt-1 text-xs text-base-content/60">Se muestran solo las historias del paciente seleccionado.</p>
     </div>
-    <div class="sm:col-span-2">
-        <label class="field-label">Formula o indicaciones</label>
-        <textarea name="prescription_details" rows="6" class="textarea textarea-bordered w-full" required>{{ old('prescription_details', $order->prescription_details ?? '') }}</textarea>
+    <div class="sm:col-span-2 rounded-xl border border-base-300 p-4">
+        <h3 class="mb-3 font-semibold">Fórmula optométrica</h3>
+        <div class="grid gap-3 sm:grid-cols-4"><div><label class="field-label">AV SC VL OD</label><input name="av_sc_vl_od" value="{{ old('av_sc_vl_od', $order->av_sc_vl_od ?? '') }}" class="input input-bordered w-full"></div><div><label class="field-label">AV SC VL OI</label><input name="av_sc_vl_oi" value="{{ old('av_sc_vl_oi', $order->av_sc_vl_oi ?? '') }}" class="input input-bordered w-full"></div><div><label class="field-label">AV SC VP OD</label><input name="av_sc_vp_od" value="{{ old('av_sc_vp_od', $order->av_sc_vp_od ?? '') }}" class="input input-bordered w-full"></div><div><label class="field-label">AV SC VP OI</label><input name="av_sc_vp_oi" value="{{ old('av_sc_vp_oi', $order->av_sc_vp_oi ?? '') }}" class="input input-bordered w-full"></div></div>
+        <div class="mt-4 overflow-x-auto"><table class="table table-sm"><thead><tr><th>Ojo</th><th>Esfera</th><th>Cilindro</th><th>Eje</th><th>AV CC VL</th><th>ADD</th><th>AV CC VP</th></tr></thead><tbody>@foreach(['od' => 'Derecho', 'oi' => 'Izquierdo'] as $eye => $label)<tr><td>{{ $label }}</td><td><input name="sphere_{{ $eye }}" value="{{ old('sphere_'.$eye, $order->{'sphere_'.$eye} ?? '') }}" class="input input-bordered input-sm w-24"></td><td><input name="cylinder_{{ $eye }}" value="{{ old('cylinder_'.$eye, $order->{'cylinder_'.$eye} ?? '') }}" class="input input-bordered input-sm w-24"></td><td><input name="axis_{{ $eye }}" value="{{ old('axis_'.$eye, $order->{'axis_'.$eye} ?? '') }}" class="input input-bordered input-sm w-20"></td><td><input name="av_cc_vl_{{ $eye }}" value="{{ old('av_cc_vl_'.$eye, $order->{'av_cc_vl_'.$eye} ?? '') }}" class="input input-bordered input-sm w-24"></td><td><input name="add_{{ $eye }}" value="{{ old('add_'.$eye, $order->{'add_'.$eye} ?? '') }}" class="input input-bordered input-sm w-20"></td><td><input name="av_cc_vp_{{ $eye }}" value="{{ old('av_cc_vp_'.$eye, $order->{'av_cc_vp_'.$eye} ?? '') }}" class="input input-bordered input-sm w-24"></td></tr>@endforeach</tbody></table></div>
+        <div class="mt-4 grid gap-3 sm:grid-cols-2"><div><label class="field-label">DP</label><input name="pupillary_distance" value="{{ old('pupillary_distance', $order->pupillary_distance ?? '') }}" class="input input-bordered w-full"></div><div><label class="field-label">Tipo de lente</label><input name="lens_type" value="{{ old('lens_type', $order->lens_type ?? '') }}" class="input input-bordered w-full"></div></div>
     </div>
+    <div class="sm:col-span-2">
+        <label class="field-label">Detalle adicional de la fórmula</label>
+        <textarea name="prescription_details" rows="3" class="textarea textarea-bordered w-full">{{ old('prescription_details', $order->prescription_details ?? '') }}</textarea>
+    </div>
+    <div class="sm:col-span-2"><label class="field-label" for="order-diagnosis">Diagnóstico (CIE-10)</label><input id="order-diagnosis" name="diagnosis" list="optometry-diagnoses" value="{{ old('diagnosis', $order->diagnosis ?? '') }}" class="input input-bordered w-full" placeholder="Busca por código o diagnóstico"><p class="mt-1 text-xs text-base-content/60">Selecciona un diagnóstico del catálogo o escribe uno adicional.</p><datalist id="optometry-diagnoses">@foreach($diagnoses as $diagnosis)<option value="{{ $diagnosis->label }}">{{ $diagnosis->category }}</option>@endforeach</datalist></div>
     <div class="sm:col-span-2">
         <label class="field-label">Instrucciones de uso</label>
         <textarea name="usage_instructions" rows="4" class="textarea textarea-bordered w-full">{{ old('usage_instructions', $order->usage_instructions ?? '') }}</textarea>

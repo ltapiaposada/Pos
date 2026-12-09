@@ -43,6 +43,18 @@ class AccountingAccount extends Model
 
     public const NATURE_CREDIT = 'credit';
 
+    public function typeLabel(): string
+    {
+        return match ($this->type) {
+            self::TYPE_ASSET => 'Activo',
+            self::TYPE_LIABILITY => 'Pasivo',
+            self::TYPE_EQUITY => 'Patrimonio',
+            self::TYPE_INCOME => 'Ingreso',
+            self::TYPE_EXPENSE => 'Gasto',
+            default => $this->type,
+        };
+    }
+
     public function lines()
     {
         return $this->hasMany(JournalEntryLine::class);

@@ -4,9 +4,25 @@ namespace App\Services;
 
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Str;
 
 class EcommerceEventPublisher
 {
+    public function record(string $type, array $payload): string
+    {
+        $eventUuid = (string) Str::uuid();
+
+        DB::table('integration_outbox_events')->insert([
+            'event_uuid' => $eventUuid,
+            'event_type' => $type,
+            'payload' => json_encode($payload, JSON_THROW_ON_ERROR),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        return $eventUuid;
+    }
+
     public function publish(string $eventUuid): void
     {
         $event = DB::table('integration_outbox_events')->where('event_uuid', $eventUuid)->first();

@@ -25,9 +25,11 @@ class EcommerceOrderService
         ?string $deliveryAddress = null,
         ?string $couponCode = null,
         ?string $customerNote = null,
-        ?string $externalOrderUuid = null
+        ?string $externalOrderUuid = null,
+        ?float $expectedTotalBeforeCoupon = null,
+        ?string $expectedCurrency = null
     ): Sale {
-        return DB::transaction(function () use ($cartItems, $customerId, $userId, $paymentMethod, $paymentReference, $branchId, $deliveryAddress, $couponCode, $customerNote, $externalOrderUuid) {
+        return DB::transaction(function () use ($cartItems, $customerId, $userId, $paymentMethod, $paymentReference, $branchId, $deliveryAddress, $couponCode, $customerNote, $externalOrderUuid, $expectedTotalBeforeCoupon, $expectedCurrency) {
             if (empty($cartItems)) {
                 throw ValidationException::withMessages([
                     'cart' => 'El carrito esta vacio.',
@@ -48,6 +50,7 @@ class EcommerceOrderService
                 ->with(['tax', 'kitItems.componentProduct'])
                 ->whereIn('id', collect($cartItems)->pluck('product_id'))
                 ->where('is_active', true)
+                ->when($expectedTotalBeforeCoupon !== null, fn ($query) => $query->where('is_visible_ecommerce', true))
                 ->get()
                 ->keyBy('id');
 
@@ -129,8 +132,16 @@ class EcommerceOrderService
 
             $business = $this->resolveBusinessSettings($branch->company_id);
             $shippingTotal = $this->resolveShippingTotal($business);
+            $currency = $this->resolveCurrency($branch->company_id);
+            $totalBeforeCoupon = $subtotal + $taxTotal + $shippingTotal;
+            if (($expectedTotalBeforeCoupon !== null && round($expectedTotalBeforeCoupon, 2) !== round($totalBeforeCoupon, 2))
+                || ($expectedCurrency !== null && $expectedCurrency !== $currency)) {
+                throw ValidationException::withMessages([
+                    'cart' => 'El precio, la moneda o el envío cambió. Revisa el total actualizado antes de enviar el pedido.',
+                ]);
+            }
             [$normalizedCouponCode, $couponDiscountTotal] = $this->resolveCouponDiscount($couponCode, $subtotal, $business);
-            $total = max(0, $subtotal + $taxTotal + $shippingTotal - $couponDiscountTotal);
+            $total = max(0, $totalBeforeCoupon - $couponDiscountTotal);
 
             $lastNumber = DB::table('sales')
                 ->where('branch_id', $branch->id)
@@ -141,7 +152,6 @@ class EcommerceOrderService
             $normalizedReference = trim((string) $paymentReference);
             $normalizedReference = $normalizedReference !== '' ? $normalizedReference : null;
             $composedNote = $this->composeCustomerNote($customerNote, $normalizedReference);
-            $currency = $this->resolveCurrency($branch->company_id);
 
             $sale = Sale::query()->create([
                 'company_id' => $branch->company_id,

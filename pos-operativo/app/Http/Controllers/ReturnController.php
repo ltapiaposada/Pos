@@ -12,8 +12,9 @@ class ReturnController extends Controller
 {
     public function create(Request $request)
     {
-        $saleId = $request->get('sale_id');
-        $sale = $saleId ? Sale::query()->with('items')->find($saleId) : null;
+        $saleId = $request->integer('sale_id', (int) $request->old('sale_id'));
+        $sale = $saleId ? Sale::query()->recordedInvoices()->with('items')->find($saleId) : null;
+        $recentSales = Sale::query()->recordedInvoices()->with('branch')->latest('sold_at')->latest('id')->limit(30)->get();
         $returnedByProduct = collect();
 
         if ($sale) {
@@ -27,7 +28,7 @@ class ReturnController extends Controller
                 ->pluck('returned_qty', 'product_id');
         }
 
-        return view('returns.create', compact('sale', 'returnedByProduct'));
+        return view('returns.create', compact('sale', 'saleId', 'recentSales', 'returnedByProduct'));
     }
 
     public function store(ReturnRequest $request, ReturnService $service)
@@ -37,7 +38,7 @@ class ReturnController extends Controller
             $request->user()->id,
             $request->input('items'),
             $request->input('reason'),
-            $request->input('refund_method', 'cash')
+            $request->validated('refund_method') ?? 'cash'
         );
 
         return redirect()->route('returns.show', $return)->with('status', 'Devolución registrada.');
@@ -45,7 +46,7 @@ class ReturnController extends Controller
 
     public function show(\App\Models\ReturnModel $return)
     {
-        $return->load('items');
+        $return->load(['sale', 'items.product']);
 
         return view('returns.show', compact('return'));
     }

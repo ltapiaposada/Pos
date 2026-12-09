@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\ExpenseRequest;
 use App\Models\AccountingAccount;
 use App\Models\Branch;
+use App\Models\Customer;
 use App\Services\AccountingPostingService;
 use RuntimeException;
 
@@ -21,8 +22,13 @@ class ExpenseController extends Controller
             ->orderBy('code')
             ->get(['id', 'code', 'name']);
         $defaultBranchId = auth()->user()?->branch_id ?? $branches->first()?->id;
+        $suppliers = Customer::query()
+            ->where('contact_type', Customer::TYPE_SUPPLIER)
+            ->where('is_active', true)
+            ->orderBy('name')
+            ->get(['id', 'name', 'document']);
 
-        return view('accounting.expenses.create', compact('expenseAccounts', 'branches', 'defaultBranchId'));
+        return view('accounting.expenses.create', compact('expenseAccounts', 'branches', 'defaultBranchId', 'suppliers'));
     }
 
     public function store(ExpenseRequest $request, AccountingPostingService $postingService)

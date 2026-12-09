@@ -61,6 +61,12 @@
                     <div class="flex justify-between"><span>Fecha</span><span>{{ $purchase->purchased_at->format('Y-m-d H:i') }}</span></div>
                     <div class="flex justify-between"><span>Subtotal</span><span>${{ number_format($purchase->subtotal, 2) }}</span></div>
                     <div class="flex justify-between"><span>Impuestos</span><span>${{ number_format($purchase->tax_total, 2) }}</span></div>
+                    @if ((float) $purchase->tax_total > 0 && $purchase->tax_is_recoverable !== null)
+                        <div class="flex justify-between">
+                            <span>Tratamiento del IVA</span>
+                            <span>{{ $purchase->tax_is_recoverable ? 'Recuperable' : 'Incluido en el costo' }}</span>
+                        </div>
+                    @endif
                     <div class="flex justify-between font-semibold"><span>Total</span><span>${{ number_format($purchase->total, 2) }}</span></div>
                     <div class="flex justify-between"><span>Pagado</span><span>${{ number_format($purchase->paid_total, 2) }}</span></div>
                     <div class="flex justify-between"><span>Saldo</span><span>${{ number_format($purchase->balance_total, 2) }}</span></div>

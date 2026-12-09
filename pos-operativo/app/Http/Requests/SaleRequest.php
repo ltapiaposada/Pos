@@ -46,6 +46,7 @@ class SaleRequest extends FormRequest
                 'integer',
                 CompanyRules::companyScoped('medical_orders'),
             ],
+            'appointment_id' => ['nullable', 'integer', CompanyRules::companyScoped('appointments')],
             'items' => ['required', 'array', 'min:1'],
             'items.*.product_id' => ['required', 'integer', CompanyRules::companyScoped('products')],
             'items.*.quantity' => ['required', 'numeric', 'min:0.001'],

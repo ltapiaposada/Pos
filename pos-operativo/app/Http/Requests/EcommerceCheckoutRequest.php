@@ -38,8 +38,7 @@ class EcommerceCheckoutRequest extends FormRequest
                 return;
             }
 
-            $business = Setting::getValue('business', []);
-            $qrUrl = is_array($business) ? ($business['payment_qr_url'] ?? null) : null;
+            $qrUrl = Setting::businessProfile()['payment_qr_url'] ?? null;
             if (empty($qrUrl)) {
                 $validator->errors()->add('payment_method', 'El pago por QR no esta disponible.');
             }

@@ -23,7 +23,7 @@ return new class extends Migration
             $table->string('value', 120);
             $table->timestamps();
 
-            $table->foreign('product_variant_attribute_id', 'variant_attr_values_attr_fk')
+            $table->foreign('product_variant_attribute_id', 'sx_pos_variant_attr_values_attr_fk')
                 ->references('id')
                 ->on('product_variant_attributes')
                 ->cascadeOnDelete();

@@ -15,6 +15,13 @@ class User extends Authenticatable
     /** @use HasFactory<\\Database\\Factories\\UserFactory> */
     use HasFactory, HasRoles, Notifiable;
 
+    public function personalAppointmentBarberId(): ?int
+    {
+        return $this->hasRole('barbero') && ! $this->hasAnyRole(['admin', 'supervisor'])
+            ? (int) $this->id
+            : null;
+    }
+
     /**
      * The attributes that are mass assignable.
      *

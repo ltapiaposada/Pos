@@ -21,11 +21,21 @@ class MedicalOrderRequest extends FormRequest
             'clinical_record_id' => ['nullable', 'integer', CompanyRules::companyScoped('clinical_records')],
             'ordered_at' => ['required', 'date'],
             'status' => ['required', Rule::in(array_keys(MedicalOrder::statusOptions()))],
-            'prescription_details' => ['required', 'string'],
+            'prescription_details' => ['nullable', 'string'],
             'usage_instructions' => ['nullable', 'string'],
             'observations' => ['nullable', 'string'],
             'professional_name' => ['nullable', 'string', 'max:255'],
             'professional_license' => ['nullable', 'string', 'max:255'],
+            'av_sc_vl_od' => ['nullable', 'string', 'max:40'], 'av_sc_vl_oi' => ['nullable', 'string', 'max:40'],
+            'av_sc_vp_od' => ['nullable', 'string', 'max:40'], 'av_sc_vp_oi' => ['nullable', 'string', 'max:40'],
+            'sphere_od' => ['nullable', 'string', 'max:40'], 'sphere_oi' => ['nullable', 'string', 'max:40'],
+            'cylinder_od' => ['nullable', 'string', 'max:40'], 'cylinder_oi' => ['nullable', 'string', 'max:40'],
+            'axis_od' => ['nullable', 'string', 'max:40'], 'axis_oi' => ['nullable', 'string', 'max:40'],
+            'av_cc_vl_od' => ['nullable', 'string', 'max:40'], 'av_cc_vl_oi' => ['nullable', 'string', 'max:40'],
+            'add_od' => ['nullable', 'string', 'max:40'], 'add_oi' => ['nullable', 'string', 'max:40'],
+            'av_cc_vp_od' => ['nullable', 'string', 'max:40'], 'av_cc_vp_oi' => ['nullable', 'string', 'max:40'],
+            'pupillary_distance' => ['nullable', 'string', 'max:40'], 'diagnosis' => ['nullable', 'string'],
+            'lens_type' => ['nullable', 'string', 'max:255'],
         ];
     }
 }

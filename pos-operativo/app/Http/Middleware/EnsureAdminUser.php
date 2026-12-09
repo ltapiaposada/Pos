@@ -16,7 +16,7 @@ class EnsureAdminUser
             return redirect()->route('login');
         }
 
-        if ($user->hasAnyRole(['admin', 'supervisor', 'cashier'])) {
+        if ($user->hasAnyRole(['admin', 'supervisor', 'cashier', 'barbero'])) {
             return $next($request);
         }
 

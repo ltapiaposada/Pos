@@ -2,10 +2,10 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\CatalogProduct;
 use App\Models\CheckoutOrder;
 use App\Services\PosApiClient;
 use App\Services\StorefrontCart;
+use App\Services\StorefrontCatalog;
 use App\Services\StorefrontCheckout;
 use App\Services\StorefrontContext;
 use App\Services\StorefrontCustomerSession;
@@ -18,30 +18,49 @@ use Illuminate\View\View;
 
 class StorefrontCartController extends Controller
 {
-    public function cart(Request $request, StorefrontContext $context, StorefrontCart $cart): View
+    public function cart(Request $request, StorefrontContext $context, StorefrontCart $cart, PosApiClient $pos): View
     {
         $context = $context->fromRequest($request);
 
+        $company = $context['company'];
+        $catalog = $cart->items($company->id)->isEmpty() ? [] : $pos->catalog($company->tenant_uuid);
+        $cart->refreshPrices($company->id, $catalog['products'] ?? []);
+
         return view('storefront.cart', $context + [
-            'cartItems' => $cart->items($context['company']->id),
-            'summary' => $cart->summary($context['company']->id, $context['storefront']),
+            'cartItems' => $cart->items($company->id),
+            'summary' => $cart->summary($company->id, (float) ($catalog['flat_shipping'] ?? 0)),
             'cartCount' => $cart->count($context['company']->id),
         ]);
     }
 
-    public function add(Request $request, StorefrontContext $context, StorefrontCart $cart): RedirectResponse|JsonResponse
+    public function add(Request $request, StorefrontContext $context, StorefrontCart $cart, StorefrontCatalog $catalog): RedirectResponse|JsonResponse
     {
         $data = $request->validate([
             'product_id' => ['required', 'integer'],
             'quantity' => ['nullable', 'numeric', 'min:1', 'max:999'],
             'variant_id' => ['nullable', 'integer'],
+            'appointment_at' => ['nullable', 'date', 'after:now'],
         ]);
         $context = $context->fromRequest($request);
-        $product = CatalogProduct::query()
-            ->where('company_id', $context['company']->id)
-            ->whereKey($data['product_id'])
-            ->firstOrFail();
-        $cart->add($product, $data['quantity'] ?? 1, $data['variant_id'] ?? null);
+        try {
+            $product = $catalog->product($context['company'], (int) $data['product_id']);
+        } catch (\Throwable $exception) {
+            report($exception);
+
+            if ($request->expectsJson()) {
+                return response()->json(['message' => 'El producto ya no está disponible. Actualiza el catálogo e inténtalo nuevamente.'], 422);
+            }
+
+            return back()->withErrors(['cart' => 'El producto ya no está disponible. Actualiza el catálogo e inténtalo nuevamente.']);
+        }
+        if (! empty($data['appointment_at']) || ($product['payload']['product_type'] ?? null) === 'service') {
+            if ($request->expectsJson()) {
+                return response()->json(['message' => 'Las citas se reservan desde Agendar cita y no se agregan al carrito.'], 422);
+            }
+
+            return back()->withErrors(['appointment' => 'Las citas se reservan desde Agendar cita y no se agregan al carrito.']);
+        }
+        $cart->add($context['company']->id, $product, $data['quantity'] ?? 1, $data['variant_id'] ?? null, $data['appointment_at'] ?? null);
 
         if ($request->expectsJson()) {
             return response()->json([
@@ -70,7 +89,7 @@ class StorefrontCartController extends Controller
         return back()->with('status', 'Producto retirado del carrito.');
     }
 
-    public function checkout(Request $request, StorefrontContext $context, StorefrontCart $cart): View|RedirectResponse
+    public function checkout(Request $request, StorefrontContext $context, StorefrontCart $cart, PosApiClient $pos): View|RedirectResponse
     {
         $context = $context->fromRequest($request);
         if (! $this->customer($context['company']->id)) {
@@ -81,9 +100,12 @@ class StorefrontCartController extends Controller
             return redirect()->route('shop.cart')->withErrors(['cart' => 'Agrega un producto antes de finalizar la compra.']);
         }
 
+        $catalog = $pos->catalog($context['company']->tenant_uuid);
+        $cart->refreshPrices($context['company']->id, $catalog['products'] ?? []);
+
         return view('storefront.checkout', $context + [
             'cartItems' => $cart->items($context['company']->id),
-            'summary' => $cart->summary($context['company']->id, $context['storefront']),
+            'summary' => $cart->summary($context['company']->id, (float) ($catalog['flat_shipping'] ?? 0)),
             'cartCount' => $cart->count($context['company']->id),
             'customer' => $this->customer($context['company']->id),
         ]);
@@ -94,9 +116,11 @@ class StorefrontCartController extends Controller
         $data = $request->validate([
             'phone' => ['nullable', 'string', 'max:32'],
             'address' => ['required', 'string', 'max:255'],
-            'payment_method' => ['required', 'in:transfer,contraentrega,qr,card,cash'],
+            'payment_method' => ['required', 'in:transfer,contraentrega,qr'],
             'payment_reference' => ['nullable', 'string', 'max:100'],
             'coupon_code' => ['nullable', 'string', 'max:50'],
+            'expected_total_before_coupon' => ['required', 'numeric', 'min:0'],
+            'expected_currency' => ['required', 'string', 'max:10'],
             'customer_note' => ['nullable', 'string', 'max:500'],
         ]);
         $context = $context->fromRequest($request);

@@ -40,6 +40,7 @@ class PurchaseRequest extends FormRequest
             'notes' => ['nullable', 'string', 'max:255'],
             'payment_method' => ['required', 'in:cash,transfer,credit'],
             'paid_total' => ['nullable', 'numeric', 'min:0'],
+            'tax_is_recoverable' => ['sometimes', 'required', 'boolean'],
             'items' => ['required', 'array', 'min:1'],
             'items.*.product_id' => ['required', 'integer', CompanyRules::companyScoped('products')],
             'items.*.quantity' => ['required', 'numeric', 'gt:0'],
@@ -54,6 +55,8 @@ class PurchaseRequest extends FormRequest
     public function messages(): array
     {
         return [
+            'tax_is_recoverable.required' => 'Selecciona el tratamiento del IVA de la compra.',
+            'tax_is_recoverable.boolean' => 'Selecciona un tratamiento de IVA válido.',
             'items.required' => 'Debes agregar al menos un producto a la factura de compra.',
             'items.array' => 'La lista de productos de la factura de compra no es válida.',
             'items.min' => 'Debes agregar al menos un producto a la factura de compra.',

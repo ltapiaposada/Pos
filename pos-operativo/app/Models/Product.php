@@ -213,6 +213,11 @@ class Product extends Model
         return $this->hasMany(SaleItem::class);
     }
 
+    public function appointments()
+    {
+        return $this->hasMany(Appointment::class);
+    }
+
     public function parentProduct()
     {
         return $this->belongsTo(Product::class, 'parent_product_id');

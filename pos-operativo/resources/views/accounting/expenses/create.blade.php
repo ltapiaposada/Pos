@@ -19,7 +19,8 @@
 
     <div class="mt-6 panel max-w-3xl">
         <div class="panel-body">
-            <form method="POST" action="{{ route('accounting.expenses.store') }}" class="grid gap-4 sm:grid-cols-2">
+            <form method="POST" action="{{ route('accounting.expenses.store') }}" class="grid gap-4 sm:grid-cols-2"
+                x-data="{ method: @js(old('payment_method', 'cash')) }">
                 @csrf
                 <div>
                     <label class="field-label">Fecha</label>
@@ -75,22 +76,26 @@
                     <label class="field-label">Forma de pago</label>
                     <select
                         name="payment_method"
+                        x-model="method"
                         class="select select-bordered w-full @error('payment_method') select-error @enderror"
                         required
                     >
                         <option value="cash" @selected(old('payment_method') === 'cash')>Efectivo</option>
                         <option value="bank" @selected(old('payment_method') === 'bank')>Banco</option>
-                        <option value="credit" @selected(old('payment_method') === 'credit')>Credito / CxP</option>
+                        <option value="credit" @selected(old('payment_method') === 'credit')>Crédito</option>
                     </select>
                     @error('payment_method')
                         <p class="field-error">{{ $message }}</p>
                     @enderror
                 </div>
 
-                <div>
-                    <label class="field-label">Sucursal (efectivo)</label>
+                <div x-show="method !== 'bank'">
+                    <label class="field-label" for="expense-branch">Sucursal</label>
                     <select
+                        id="expense-branch"
                         name="branch_id"
+                        :required="method !== 'bank'"
+                        :disabled="method === 'bank'"
                         class="select select-bordered w-full @error('branch_id') select-error @enderror"
                     >
                         <option value="">Selecciona sucursal</option>
@@ -100,8 +105,23 @@
                             </option>
                         @endforeach
                     </select>
-                    <p class="mt-1 text-xs text-base-content/60">Se usa para crear salida de caja cuando el pago es en efectivo.</p>
                     @error('branch_id')
+                        <p class="field-error">{{ $message }}</p>
+                    @enderror
+                </div>
+
+                <div x-show="method === 'credit'" x-cloak>
+                    <label class="field-label" for="expense-supplier">Proveedor</label>
+                    <select id="expense-supplier" name="supplier_id" :required="method === 'credit'" :disabled="method !== 'credit'"
+                        class="select select-bordered w-full @error('supplier_id') select-error @enderror">
+                        <option value="">Selecciona un proveedor</option>
+                        @foreach ($suppliers as $supplier)
+                            <option value="{{ $supplier->id }}" @selected((string) old('supplier_id') === (string) $supplier->id)>
+                                {{ $supplier->name }}{{ $supplier->document ? ' · '.$supplier->document : '' }}
+                            </option>
+                        @endforeach
+                    </select>
+                    @error('supplier_id')
                         <p class="field-error">{{ $message }}</p>
                     @enderror
                 </div>

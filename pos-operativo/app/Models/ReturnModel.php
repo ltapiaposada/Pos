@@ -21,12 +21,19 @@ class ReturnModel extends Model
         'reason',
         'refund_method',
         'total',
+        'credit_amount',
         'status',
     ];
 
     protected $casts = [
         'total' => 'decimal:2',
+        'credit_amount' => 'decimal:2',
     ];
+
+    public function refundAmount(): float
+    {
+        return round((float) $this->total - (float) $this->credit_amount, 2);
+    }
 
     public function sale()
     {

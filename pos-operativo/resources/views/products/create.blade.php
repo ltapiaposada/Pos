@@ -12,7 +12,7 @@
     <div class="mt-6 panel">
         <div class="panel-body">
             <form action="{{ route('products.store') }}" method="POST" enctype="multipart/form-data">
-                @include('products._form', ['product' => new \App\Models\Product()])
+                @include('products._form', ['product' => $product])
             </form>
         </div>
     </div>

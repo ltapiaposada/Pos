@@ -48,11 +48,11 @@
                                 {{ $customer->is_active ? 'Si' : 'No' }}
                             </span>
                             <div class="actions">
-                                <a href="{{ route('customers.edit', $customer) }}" class="btn btn-outline-primary btn-xs">Editar</a>
+                                <a href="{{ route('customers.edit', $customer) }}" class="edit-icon" aria-label="Editar" title="Editar"><i class="fa-solid fa-pen" aria-hidden="true"></i></a>
                                 <form action="{{ route('customers.destroy', $customer) }}" method="POST" class="inline">
                                     @csrf
                                     @method('DELETE')
-                                    <button class="btn btn-outline-danger btn-xs" data-confirm="Eliminar contacto?">Eliminar</button>
+                                    <button class="delete-icon" data-confirm="Eliminar contacto?" aria-label="Eliminar contacto" title="Eliminar contacto"><i class="fa-solid fa-trash" aria-hidden="true"></i></button>
                                 </form>
                             </div>
                         </div>
@@ -95,11 +95,11 @@
                                 </td>
                                 <td class="text-right">
                                     <div class="actions">
-                                        <a href="{{ route('customers.edit', $customer) }}" class="btn btn-outline-primary btn-xs">Editar</a>
+                                        <a href="{{ route('customers.edit', $customer) }}" class="edit-icon" aria-label="Editar" title="Editar"><i class="fa-solid fa-pen" aria-hidden="true"></i></a>
                                         <form action="{{ route('customers.destroy', $customer) }}" method="POST" class="inline">
                                             @csrf
                                             @method('DELETE')
-                                            <button class="btn btn-outline-danger btn-xs" data-confirm="Eliminar contacto?">Eliminar</button>
+                                            <button class="delete-icon" data-confirm="Eliminar contacto?" aria-label="Eliminar contacto" title="Eliminar contacto"><i class="fa-solid fa-trash" aria-hidden="true"></i></button>
                                         </form>
                                     </div>
                                 </td>

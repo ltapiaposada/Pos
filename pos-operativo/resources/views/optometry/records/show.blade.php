@@ -8,7 +8,8 @@
                 <p class="page-subtitle">{{ $record->customer?->name }} · {{ $record->examined_at->format('d/m/Y H:i') }}</p>
             </div>
             <div class="page-actions">
-                <a href="{{ route('optometry.records.print', $record) }}" class="btn btn-outline btn-sm" onclick="window.open(this.href, 'clinical_record_print', 'width=1024,height=768,scrollbars=yes,resizable=yes'); return false;">Imprimir</a>
+                <a href="{{ route('optometry.records.print', $record) }}" class="btn btn-outline btn-sm" target="_blank" rel="noopener">Ver PDF e imprimir</a>
+                <a href="{{ route('optometry.records.pdf', $record) }}" class="btn btn-primary btn-sm">Descargar PDF</a>
                 <a href="{{ route('optometry.orders.create', ['clinical_record_id' => $record->id]) }}" class="btn btn-primary btn-sm">Generar orden</a>
             </div>
         </div>

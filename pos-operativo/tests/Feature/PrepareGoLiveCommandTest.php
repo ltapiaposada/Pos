@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Company;
+use App\Models\CompanyAsset;
 use App\Models\Setting;
 use App\Models\User;
 use Database\Seeders\DatabaseSeeder;
@@ -38,14 +39,24 @@ class PrepareGoLiveCommandTest extends TestCase
 
         $company->refresh();
         $this->assertSame('tienda-cliente.test', $company->domain);
+        $this->assertSame('Tienda Cliente', $company->name);
 
         $business = Setting::getValue('business', [], $company->id);
-        $this->assertSame('Tienda Cliente', $business['name']);
         $this->assertSame('COP', $business['currency']);
         $this->assertSame(14.75, (float) $business['ecommerce_flat_shipping']);
-        $this->assertSame('https://cdn.example.com/qr.png', $business['payment_qr_url']);
-        $this->assertSame('https://cdn.example.com/logo.png', $business['logo_url']);
         $this->assertSame(['CLIENTE10' => 10, 'MAYORISTA5' => 5], $business['ecommerce_coupons']);
+        $this->assertDatabaseHas('company_assets', [
+            'company_id' => $company->id,
+            'type' => CompanyAsset::TYPE_LOGO,
+            'disk' => 'external',
+            'path' => 'https://cdn.example.com/logo.png',
+        ]);
+        $this->assertDatabaseHas('company_assets', [
+            'company_id' => $company->id,
+            'type' => CompanyAsset::TYPE_PAYMENT_QR,
+            'disk' => 'external',
+            'path' => 'https://cdn.example.com/qr.png',
+        ]);
 
         $admin = User::query()->where('email', 'admin@cliente.test')->firstOrFail();
         $this->assertSame('Admin Real', $admin->name);

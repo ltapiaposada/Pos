@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\AccountController;
 use App\Http\Controllers\UserDirectoryController;
 use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\Auth\AuthenticatedSessionController;
@@ -17,6 +18,8 @@ Route::middleware('guest')->group(function (): void {
 });
 
 Route::middleware('auth')->group(function (): void {
+Route::get('/mi-cuenta/contrasena', [AccountController::class, 'editPassword'])->name('account.password.edit');
+Route::put('/mi-cuenta/contrasena', [AccountController::class, 'updatePassword'])->name('account.password.update');
 Route::get('/', [DashboardController::class, 'index'])->name('dashboard');
 Route::get('/companies', [DashboardController::class, 'companies'])->name('companies.index');
 Route::get('/companies/create', [DashboardController::class, 'create'])->name('companies.create');
@@ -33,6 +36,7 @@ Route::post('/companies/{company}/subscriptions', [DashboardController::class, '
 Route::put('/companies/{company}/subscriptions/{subscription}', [DashboardController::class, 'updateSubscription'])->name('companies.subscriptions.update');
 Route::delete('/companies/{company}/subscriptions/{subscription}', [DashboardController::class, 'destroySubscription'])->name('companies.subscriptions.destroy');
 Route::post('/companies/{company}/provision/{service}', [DashboardController::class, 'provision'])->name('companies.provision');
+Route::post('/companies/{company}/provision-all', [DashboardController::class, 'provisionAll'])->name('companies.provision-all');
 Route::post('/companies/{company}/provisioning/{job}/retry', [DashboardController::class, 'retryProvisioning'])->name('companies.provisioning.retry');
 Route::post('/services', [DashboardController::class, 'storeService'])->name('services.store');
 Route::get('/services/{service}/edit', [DashboardController::class, 'editService'])->name('services.edit');
@@ -48,11 +52,14 @@ Route::get('/users/create', [UserDirectoryController::class, 'create'])->name('u
 Route::post('/users', [UserDirectoryController::class, 'store'])->name('users.store');
 Route::get('/users/{company}/{userId}/edit', [UserDirectoryController::class, 'edit'])->name('users.edit');
 Route::put('/users/{company}/{userId}', [UserDirectoryController::class, 'update'])->name('users.update');
+Route::put('/users/{company}/{userId}/password', [UserDirectoryController::class, 'updatePassword'])
+    ->middleware('throttle:10,1')->name('users.password.update');
 Route::post('/users/{company}/{userId}/password-reset', [UserDirectoryController::class, 'sendReset'])->name('users.password-reset');
 Route::get('/payments', [PaymentController::class, 'index'])->name('payments.index');
 Route::get('/companies/{company}/payments', [PaymentController::class, 'company'])->name('companies.payments');
 Route::post('/companies/{company}/payments', [PaymentController::class, 'store'])->name('companies.payments.store');
 Route::put('/companies/{company}/payments/{payment}', [PaymentController::class, 'update'])->name('companies.payments.update');
+Route::delete('/companies/{company}/payments/{payment}', [PaymentController::class, 'destroy'])->name('companies.payments.destroy');
 
 Route::post('/logout', [AuthenticatedSessionController::class, 'destroy'])->name('logout');
 });

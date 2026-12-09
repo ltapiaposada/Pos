@@ -11,6 +11,21 @@ class Payment extends Model
     use BelongsToCompany;
     use HasFactory;
 
+    public const METHOD_CREDIT = 'credit';
+
+    public const METHOD_CASH_ON_DELIVERY = 'contraentrega';
+
+    public static function methodLabel(string $method): string
+    {
+        return match ($method) {
+            'cash' => 'Efectivo',
+            'card' => 'Tarjeta',
+            'transfer' => 'Transferencia',
+            self::METHOD_CREDIT => 'Crédito',
+            default => $method,
+        };
+    }
+
     protected $fillable = [
         'company_id',
         'sale_id',

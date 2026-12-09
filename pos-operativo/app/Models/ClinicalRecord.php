@@ -25,6 +25,10 @@ class ClinicalRecord extends Model
         'observations',
         'professional_name',
         'professional_license',
+        'previous_rx_od', 'previous_rx_oi', 'av_sc_vl_od', 'av_sc_vl_oi', 'av_sc_vl_ao', 'pinhole',
+        'av_sc_vp_od', 'av_sc_vp_oi', 'av_sc_vp_ao', 'dominant_eye', 'refraction_od', 'refraction_oi',
+        'subjective_od', 'subjective_oi', 'final_rx_od', 'final_rx_oi', 'final_av', 'add_power',
+        'pupillary_distance', 'lens_type', 'conduct',
     ];
 
     protected $casts = [

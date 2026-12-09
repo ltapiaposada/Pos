@@ -24,7 +24,7 @@ return new class extends Migration
 
             // Un correo identifica una cuenta de comprador en la plataforma.
             $table->unique('email');
-            $table->unique(['company_id', 'external_customer_uuid']);
+            $table->unique(['company_id', 'external_customer_uuid'], 'ec_customer_company_external_uq');
         });
     }
 

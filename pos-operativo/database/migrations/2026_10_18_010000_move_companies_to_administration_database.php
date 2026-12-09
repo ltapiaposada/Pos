@@ -60,7 +60,7 @@ return new class extends Migration
     {
         $foreignKeys = DB::select(
             'SELECT DISTINCT table_name, constraint_name FROM information_schema.key_column_usage WHERE table_schema = DATABASE() AND referenced_table_name = ?',
-            ['companies']
+            [DB::getTablePrefix().'companies']
         );
 
         foreach ($foreignKeys as $foreignKey) {

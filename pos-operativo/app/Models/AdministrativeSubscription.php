@@ -29,7 +29,7 @@ class AdministrativeSubscription extends Model
 
     protected function planType(): Attribute
     {
-        return Attribute::get(fn (): ?string => $this->service?->slug);
+        return Attribute::get(fn (): ?string => $this->service?->pos_profile ?? $this->service?->slug);
     }
 
     protected function billingPeriod(): Attribute

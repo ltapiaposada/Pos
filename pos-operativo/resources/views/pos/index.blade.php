@@ -21,8 +21,14 @@
             </ul>
         </div>
     @endif
+    @if (! empty($initialPosState['appointment_id']))
+        <div class="alert alert-info mb-4">
+            <i class="fa-regular fa-calendar-check"></i>
+            Estás facturando una cita atendida. El cliente y el servicio ya fueron cargados.
+        </div>
+    @endif
 
-    <div x-data="posApp()" x-init="init()" class="grid gap-4 xl:grid-cols-12">
+    <div x-data="posApp()" x-init="init()" class="grid gap-4 xl:grid-cols-12" :class="isMobileViewport && mobileSection === 'products' ? 'pb-20' : ''">
         <div class="space-y-4 xl:col-span-7">
             <div class="page-header">
                 <div class="page-header-row">
@@ -147,7 +153,8 @@
                                     <div class="text-xs text-base-content/60" x-text="product.sku"></div>
                                     <div class="mt-1 text-[11px] text-base-content/60">
                                         <span x-show="product.has_variants">Selecciona variante</span>
-                                        <span x-show="!product.has_variants && !product.uses_component_groups">Disponible: <span x-text="toAmount(product.available_stock).toFixed(3)"></span></span>
+                                        <span x-show="product.tracks_inventory !== false && !product.has_variants && !product.uses_component_groups">Disponible: <span x-text="toAmount(product.available_stock).toFixed(3)"></span></span>
+                                        <span x-show="product.tracks_inventory === false">Sin control de inventario</span>
                                         <span x-show="product.uses_component_groups">Componentes configurables</span>
                                     </div>
                                     <div class="mt-2 text-sm font-semibold text-primary">$<span x-text="product.sale_price"></span></div>
@@ -206,12 +213,12 @@
                     </template>
                     <template x-for="(item, index) in cart" :key="item.product_id">
                         <div class="surface-muted mt-3 p-3">
-                            <div class="flex items-center justify-between">
-                                <div>
-                                    <div class="text-sm font-semibold" x-text="item.name"></div>
-                                    <div class="text-xs text-base-content/60" x-text="item.sku"></div>
+                            <div class="flex items-start justify-between gap-3">
+                                <div class="min-w-0">
+                                    <div class="text-sm font-semibold break-words" x-text="item.name"></div>
+                                    <div class="text-xs text-base-content/60 break-all" x-text="item.sku"></div>
                                 </div>
-                                <button type="button" @click="removeItem(index)" class="btn btn-danger btn-xs">
+                                <button type="button" @click="removeItem(index)" class="btn btn-danger btn-xs shrink-0">
                                     <i class="fa-solid fa-trash-can mr-1" aria-hidden="true"></i>Quitar
                                 </button>
                             </div>
@@ -230,7 +237,8 @@
                                 </div>
                             </div>
                             <div class="mt-2 text-[11px] text-base-content/60">
-                                <span x-show="!item.uses_component_groups">Disponible: <span x-text="toAmount(item.available_stock).toFixed(3)"></span></span>
+                                <span x-show="item.tracks_inventory !== false && !item.uses_component_groups">Disponible: <span x-text="toAmount(item.available_stock).toFixed(3)"></span></span>
+                                <span x-show="item.tracks_inventory === false">Sin control de inventario</span>
                                 <span x-show="item.uses_component_groups">El inventario se valida según los componentes elegidos.</span>
                             </div>
                             <div x-show="item.uses_component_groups" class="mt-3 space-y-3">
@@ -295,6 +303,7 @@
                 @csrf
                 <input type="hidden" name="branch_id" :value="branchId">
                 <input type="hidden" name="customer_id" :value="customerId">
+                <input type="hidden" name="appointment_id" value="{{ $initialPosState['appointment_id'] ?? '' }}">
                 @if ($supportsMedicalOrders)
                     <input type="hidden" name="medical_order_id" :value="medicalOrderId">
                 @endif
@@ -1081,7 +1090,7 @@
                     const existing = this.cart.find(item => item.product_id === product.id);
                     if (existing) {
                         const nextQuantity = this.toAmount(existing.quantity) + 1;
-                        if (this.toAmount(existing.available_stock) > 0 && nextQuantity > this.toAmount(existing.available_stock)) {
+                        if (existing.tracks_inventory !== false && this.toAmount(existing.available_stock) > 0 && nextQuantity > this.toAmount(existing.available_stock)) {
                             window.showSystemAlert('No puedes vender una cantidad superior al stock disponible.', { type: 'warning' });
                             return;
                         }
@@ -1094,6 +1103,7 @@
                         name: product.name,
                         sku: product.sku,
                         product_type: product.product_type || 'simple',
+                        tracks_inventory: product.tracks_inventory !== false,
                         quantity: 1,
                         base_unit_price: parseFloat(product.sale_price),
                         unit_price: parseFloat(product.sale_price) + this.modifierPriceDelta(product.modifier_groups || [], defaultSelections),
@@ -1167,7 +1177,7 @@
                     const rawQuantity = Math.max(minimum, this.toAmount(item.quantity));
                     const quantity = item.product_type === 'serialized' ? Math.floor(rawQuantity) : rawQuantity;
                     const available = this.toAmount(item.available_stock);
-                    if (available > 0 && quantity > available) {
+                    if (item.tracks_inventory !== false && available > 0 && quantity > available) {
                         item.quantity = available;
                         return;
                     }
@@ -1204,7 +1214,7 @@
                         window.showSystemAlert('Debes seleccionar un cliente.', { type: 'warning' });
                         return;
                     }
-                    if (this.cart.some(item => this.toAmount(item.available_stock) > 0 && this.toAmount(item.quantity) > this.toAmount(item.available_stock))) {
+                    if (this.cart.some(item => item.tracks_inventory !== false && this.toAmount(item.available_stock) > 0 && this.toAmount(item.quantity) > this.toAmount(item.available_stock))) {
                         window.showSystemAlert('Hay productos con cantidad superior al stock disponible.', { type: 'warning' });
                         return;
                     }
@@ -1212,7 +1222,9 @@
                         window.showSystemAlert('Debes registrar al menos un pago.', { type: 'warning' });
                         return;
                     }
-                    if (this.enteredTotal > this.total + 0.0001) {
+                    if (this.enteredTotal > this.total + 0.0001 && (
+                        this.toAmount(this.paymentCredit) > 0 || this.changeTotal > this.toAmount(this.paymentCash) + 0.0001
+                    )) {
                         window.showSystemAlert('La suma de pagos y crédito no puede superar el total.', { type: 'warning' });
                         return;
                     }

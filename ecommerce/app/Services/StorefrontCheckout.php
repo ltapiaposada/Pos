@@ -30,11 +30,14 @@ class StorefrontCheckout
             'items' => $items->map(fn (array $item) => [
                 'product_id' => $item['pos_product_id'],
                 'quantity' => $item['quantity'],
+                'appointment_at' => $item['appointment_at'] ?? null,
             ])->values()->all(),
             'payment_method' => $data['payment_method'],
             'payment_reference' => $data['payment_reference'] ?? null,
             'delivery_address' => $data['address'] ?? null,
             'coupon_code' => $data['coupon_code'] ?? null,
+            'expected_total_before_coupon' => $data['expected_total_before_coupon'],
+            'expected_currency' => $data['expected_currency'],
             'customer_note' => $data['customer_note'] ?? null,
         ];
 

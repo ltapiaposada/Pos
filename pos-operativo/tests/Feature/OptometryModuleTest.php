@@ -10,8 +10,10 @@ use App\Models\CompanyType;
 use App\Models\Customer;
 use App\Models\MedicalOrder;
 use App\Models\OptometryPatientProfile;
+use App\Models\Product;
 use App\Models\Sale;
 use App\Models\User;
+use App\Services\AppointmentAvailabilityService;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
@@ -115,10 +117,21 @@ class OptometryModuleTest extends TestCase
                 'observations' => 'Control en seis meses',
                 'professional_name' => 'Dra. Optica',
                 'professional_license' => 'RP-123',
+                'previous_rx_od' => '-1.00',
+                'av_sc_vl_od' => '20/80',
+                'final_rx_od' => '-0.75',
+                'pupillary_distance' => '62',
+                'lens_type' => 'Monofocal',
             ])
             ->assertRedirect();
 
         $record = \App\Models\ClinicalRecord::query()->firstOrFail();
+
+        $this->actingAs($user)
+            ->get(route('optometry.orders.create', ['clinical_record_id' => $record->id]))
+            ->assertOk()
+            ->assertViewHas('selectedPatientId', $patient->id)
+            ->assertViewHas('selectedClinicalRecordId', $record->id);
 
         $this->actingAs($user)
             ->post(route('optometry.orders.store'), [
@@ -131,13 +144,50 @@ class OptometryModuleTest extends TestCase
                 'observations' => 'Montura liviana',
                 'professional_name' => 'Dra. Optica',
                 'professional_license' => 'RP-123',
+                'sphere_od' => '-0.75',
+                'sphere_oi' => '-0.50',
+                'cylinder_od' => '-0.25',
+                'axis_od' => '90',
+                'pupillary_distance' => '62',
+                'lens_type' => 'Monofocal',
+                'diagnosis' => 'Miopía simple',
             ])
             ->assertRedirect();
 
         $order = MedicalOrder::query()->firstOrFail();
 
-        $this->actingAs($user)->get(route('optometry.records.print', $record))->assertOk();
-        $this->actingAs($user)->get(route('optometry.orders.print', $order))->assertOk();
+        $this->actingAs($user)->get(route('optometry.records.print', $record))->assertOk()->assertHeader('content-type', 'application/pdf');
+        $this->actingAs($user)->get(route('optometry.orders.print', $order))->assertOk()->assertHeader('content-type', 'application/pdf');
+        $this->actingAs($user)->get(route('optometry.records.pdf', $record))->assertOk()->assertHeader('content-type', 'application/pdf');
+        $this->actingAs($user)->get(route('optometry.orders.pdf', $order))->assertOk()->assertHeader('content-type', 'application/pdf');
+
+        $service = Product::query()->firstOrFail();
+        $service->update(['product_type' => Product::TYPE_SERVICE]);
+        $scheduledAt = null;
+        foreach (range(1, 14) as $daysAhead) {
+            $slot = app(AppointmentAvailabilityService::class)->slots($user->company_id, now()->addDays($daysAhead))->first();
+            if ($slot) {
+                $scheduledAt = $slot;
+                break;
+            }
+        }
+        $this->assertNotNull($scheduledAt);
+        $this->actingAs($user)
+            ->post(route('appointments.store'), [
+                'branch_id' => $user->branch_id,
+                'customer_id' => $patient->id,
+                'product_id' => $service->id,
+                'scheduled_at' => $scheduledAt->format('Y-m-d H:i:s'),
+                'duration_minutes' => 45,
+                'status' => 'confirmed',
+                'notes' => 'Reserva de control visual',
+            ])
+            ->assertRedirect(route('appointments.index'));
+        $this->assertDatabaseHas('appointments', [
+            'customer_id' => $patient->id,
+            'product_id' => $service->id,
+            'status' => 'confirmed',
+        ]);
         $this->actingAs($user)->get(route('pos.index'))->assertOk();
 
         $this->actingAs($user)
@@ -164,6 +214,39 @@ class OptometryModuleTest extends TestCase
         $sale = Sale::query()->firstOrFail();
         $this->assertSame($order->id, $sale->medical_order_id);
         $this->assertSame(MedicalOrder::STATUS_USED, $order->fresh()->status);
+    }
+
+    public function test_ecommerce_customer_is_available_as_an_optometry_patient(): void
+    {
+        $this->seed();
+        $user = User::where('email', 'admin@pos.test')->firstOrFail();
+        $this->markUserCompanyAsOptic($user);
+        $customer = Customer::query()->create([
+            'company_id' => $user->company_id,
+            'external_customer_uuid' => '018f0a50-7ec4-7e72-b7d1-0c4f2a8f4f1e',
+            'name' => 'Cliente tienda virtual',
+            'email' => 'cliente-tienda@example.test',
+            'contact_type' => Customer::TYPE_PERSON,
+            'is_active' => true,
+        ]);
+
+        $this->actingAs($user)
+            ->get(route('optometry.patients.index'))
+            ->assertOk()
+            ->assertSee('Cliente tienda virtual');
+        $this->actingAs($user)
+            ->get(route('optometry.records.create'))
+            ->assertOk()
+            ->assertSee('Cliente tienda virtual');
+        $this->actingAs($user)
+            ->get(route('optometry.orders.create'))
+            ->assertOk()
+            ->assertSee('Cliente tienda virtual');
+        $this->actingAs($user)
+            ->get(route('optometry.patients.edit', $customer))
+            ->assertOk();
+
+        $this->assertDatabaseHas('optometry_patient_profiles', ['customer_id' => $customer->id]);
     }
 
     public function test_optometry_module_respects_company_scope(): void

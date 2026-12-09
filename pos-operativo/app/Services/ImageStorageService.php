@@ -11,6 +11,12 @@ class ImageStorageService
 {
     public function uploadImage(UploadedFile $file): string
     {
+        return $this->storeImage($file)['url'];
+    }
+
+    /** @return array{disk: string, path: string, url: string} */
+    public function storeImage(UploadedFile $file): array
+    {
         $diskName = config('filesystems.image_disk', 'r2');
         $diskConfig = config("filesystems.disks.{$diskName}");
 
@@ -53,7 +59,7 @@ class ImageStorageService
             throw new RuntimeException("Image uploaded to [{$diskName}] but URL generation failed.");
         }
 
-        return $url;
+        return ['disk' => $diskName, 'path' => $path, 'url' => $url];
     }
 
     public function deleteImageByUrl(?string $url): void
@@ -83,6 +89,23 @@ class ImageStorageService
                 'url' => $url,
                 'path' => $path,
                 'message' => $e->getMessage(),
+            ]);
+        }
+    }
+
+    public function deleteImage(string $diskName, string $path): void
+    {
+        if (trim($diskName) === '' || trim($path) === '') {
+            return;
+        }
+
+        try {
+            Storage::disk($diskName)->delete($path);
+        } catch (\Throwable $exception) {
+            logger()->warning('Company asset could not be deleted.', [
+                'disk' => $diskName,
+                'path' => $path,
+                'message' => $exception->getMessage(),
             ]);
         }
     }

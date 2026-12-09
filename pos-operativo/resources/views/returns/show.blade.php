@@ -15,7 +15,15 @@
             <div class="grid gap-4 sm:grid-cols-2 text-sm">
                 <div>
                     <div class="text-xs text-base-content/60">Venta</div>
-                    <div class="font-semibold">#{{ $return->sale_id }}</div>
+                    <div class="font-semibold">Factura #{{ $return->sale->sale_number }}</div>
+                </div>
+                <div>
+                    <div class="text-xs text-base-content/60">Abono a la deuda</div>
+                    <div class="font-semibold">${{ number_format($return->credit_amount, 2) }}</div>
+                </div>
+                <div>
+                    <div class="text-xs text-base-content/60">Dinero reintegrado</div>
+                    <div class="font-semibold">${{ number_format($return->refundAmount(), 2) }}</div>
                 </div>
                 <div>
                     <div class="text-xs text-base-content/60">Total</div>
@@ -35,7 +43,7 @@
                     <tbody>
                         @foreach ($return->items as $item)
                             <tr>
-                                <td>{{ $item->product_id }}</td>
+                                <td>{{ $item->product?->name ?? $item->product_id }}</td>
                                 <td>{{ number_format($item->quantity, 3) }}</td>
                                 <td>${{ number_format($item->line_total, 2) }}</td>
                             </tr>

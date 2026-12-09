@@ -20,7 +20,7 @@ return new class extends Migration
             $table->decimal('quantity', 12, 3)->default(1);
             $table->timestamps();
 
-            $table->unique(['kit_product_id', 'component_product_id']);
+            $table->unique(['kit_product_id', 'component_product_id'], 'pki_kit_component_unique');
         });
     }
 

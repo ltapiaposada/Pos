@@ -28,8 +28,8 @@ return new class extends Migration
             $table->decimal('unit_cost', 12, 2)->default(0);
             $table->timestamps();
 
-            $table->unique(['company_id', 'branch_id', 'product_id', 'lot_number']);
-            $table->index(['branch_id', 'product_id', 'expires_at']);
+            $table->unique(['company_id', 'branch_id', 'product_id', 'lot_number'], 'il_company_branch_product_lot_unique');
+            $table->index(['branch_id', 'product_id', 'expires_at'], 'il_branch_product_expires_idx');
         });
 
         Schema::create('inventory_serials', function (Blueprint $table) {
@@ -44,8 +44,8 @@ return new class extends Migration
             $table->timestamp('sold_at')->nullable();
             $table->timestamps();
 
-            $table->unique(['company_id', 'product_id', 'serial_number']);
-            $table->index(['branch_id', 'product_id', 'status']);
+            $table->unique(['company_id', 'product_id', 'serial_number'], 'is_company_product_serial_unique');
+            $table->index(['branch_id', 'product_id', 'status'], 'is_branch_product_status_idx');
         });
 
         Schema::create('sale_item_lots', function (Blueprint $table) {

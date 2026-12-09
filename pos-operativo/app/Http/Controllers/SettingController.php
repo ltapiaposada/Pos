@@ -5,9 +5,12 @@ namespace App\Http\Controllers;
 use App\Http\Requests\LogoUploadRequest;
 use App\Http\Requests\QrUploadRequest;
 use App\Http\Requests\SettingRequest;
+use App\Models\CompanyAsset;
 use App\Models\Setting;
 use App\Models\Tax;
 use App\Services\ImageStorageService;
+use App\Support\CompanyContext;
+use App\Support\ColorPalette;
 
 class SettingController extends Controller
 {
@@ -19,12 +22,14 @@ class SettingController extends Controller
         );
 
         $taxes = Tax::query()->where('is_active', true)->orderBy('name')->get();
-        $business = is_array($setting->value) ? $setting->value : [];
+        $business = Setting::businessProfile();
 
         return view('settings.edit', [
             'business' => $business,
             'taxes' => $taxes,
             'ecommerceCouponsText' => $this->formatCouponsForTextarea($business['ecommerce_coupons'] ?? []),
+            'palettes' => ColorPalette::all(),
+            'selectedPalette' => ColorPalette::resolve($business['color_palette'] ?? null)['key'],
         ]);
     }
 
@@ -33,7 +38,8 @@ class SettingController extends Controller
         return $this->uploadImageResponse(
             $request->file('logo'),
             $imageStorage,
-            'No se pudo subir el logo.'
+            'No se pudo subir el logo.',
+            CompanyAsset::TYPE_LOGO,
         );
     }
 
@@ -42,7 +48,8 @@ class SettingController extends Controller
         return $this->uploadImageResponse(
             $request->file('qr'),
             $imageStorage,
-            'No se pudo subir el QR.'
+            'No se pudo subir el QR.',
+            CompanyAsset::TYPE_PAYMENT_QR,
         );
     }
 
@@ -65,22 +72,16 @@ class SettingController extends Controller
         $payload = $request->safe()->except(['logo', 'payment_qr', 'ecommerce_coupons_text']);
         $payload['allow_negative_stock'] = (bool) ($payload['allow_negative_stock'] ?? false);
         $payload['ecommerce_flat_shipping'] = round((float) ($payload['ecommerce_flat_shipping'] ?? 0), 2);
-        $currentBusiness = is_array($setting->value) ? $setting->value : [];
-
         if ($request->hasFile('logo')) {
             try {
-                $logoUrl = $imageStorage->uploadImage($request->file('logo'));
-                if (! $logoUrl) {
-                    return back()->withErrors(['logo' => 'No se pudo subir el logo.'])->withInput();
-                }
+                $logoUrl = $this->storeCompanyAsset(
+                    $request->file('logo'),
+                    CompanyAsset::TYPE_LOGO,
+                    $imageStorage,
+                );
                 logger()->info('Logo uploaded successfully during settings update.', [
                     'logo_url' => $logoUrl,
                 ]);
-                $payload['logo_url'] = $logoUrl;
-                $previousLogoUrl = $currentBusiness['logo_url'] ?? null;
-                if ($previousLogoUrl && $previousLogoUrl !== $logoUrl) {
-                    $imageStorage->deleteImageByUrl($previousLogoUrl);
-                }
             } catch (\Throwable $e) {
                 report($e);
                 logger()->error('Logo upload failed during settings update.', [
@@ -94,24 +95,18 @@ class SettingController extends Controller
 
                 return back()->withErrors(['logo' => $message])->withInput();
             }
-        } else {
-            $payload['logo_url'] = $payload['logo_url'] ?? ($currentBusiness['logo_url'] ?? null);
         }
 
         if ($request->hasFile('payment_qr')) {
             try {
-                $qrUrl = $imageStorage->uploadImage($request->file('payment_qr'));
-                if (! $qrUrl) {
-                    return back()->withErrors(['payment_qr' => 'No se pudo subir el QR.'])->withInput();
-                }
+                $qrUrl = $this->storeCompanyAsset(
+                    $request->file('payment_qr'),
+                    CompanyAsset::TYPE_PAYMENT_QR,
+                    $imageStorage,
+                );
                 logger()->info('QR uploaded successfully during settings update.', [
                     'qr_url' => $qrUrl,
                 ]);
-                $payload['payment_qr_url'] = $qrUrl;
-                $previousQrUrl = $currentBusiness['payment_qr_url'] ?? null;
-                if ($previousQrUrl && $previousQrUrl !== $qrUrl) {
-                    $imageStorage->deleteImageByUrl($previousQrUrl);
-                }
             } catch (\Throwable $e) {
                 report($e);
                 $message = config('app.debug')
@@ -120,8 +115,6 @@ class SettingController extends Controller
 
                 return back()->withErrors(['payment_qr' => $message])->withInput();
             }
-        } else {
-            $payload['payment_qr_url'] = $payload['payment_qr_url'] ?? ($currentBusiness['payment_qr_url'] ?? null);
         }
 
         $setting->update(['value' => $payload]);
@@ -130,7 +123,7 @@ class SettingController extends Controller
         return redirect()->route('settings.edit')->with('status', 'Configuracion actualizada.');
     }
 
-    private function uploadImageResponse($file, ImageStorageService $imageStorage, string $fallbackMessage)
+    private function uploadImageResponse($file, ImageStorageService $imageStorage, string $fallbackMessage, string $type)
     {
         if (! $file || ! $file->isValid()) {
             $message = $file ? $file->getErrorMessage() : 'Selecciona un archivo valido.';
@@ -142,7 +135,7 @@ class SettingController extends Controller
         }
 
         try {
-            $imageUrl = $imageStorage->uploadImage($file);
+            $imageUrl = $this->storeCompanyAsset($file, $type, $imageStorage);
             if (! $imageUrl) {
                 logger()->error('Logo/QR upload returned an empty URL.', [
                     'field' => $file?->getClientOriginalName(),
@@ -167,6 +160,34 @@ class SettingController extends Controller
                 'message' => config('app.debug') ? $e->getMessage() : $fallbackMessage,
             ], 422);
         }
+    }
+
+    private function storeCompanyAsset($file, string $type, ImageStorageService $imageStorage): string
+    {
+        $companyId = CompanyContext::companyIdForWrites();
+        abort_unless($companyId !== null, 422, 'No fue posible identificar la compañía para guardar el archivo.');
+
+        $stored = $imageStorage->storeImage($file);
+        $previous = CompanyAsset::withoutGlobalScopes()
+            ->where('company_id', $companyId)
+            ->where('type', $type)
+            ->first();
+
+        try {
+            CompanyAsset::withoutGlobalScopes()->updateOrCreate(
+                ['company_id' => $companyId, 'type' => $type],
+                $stored,
+            );
+        } catch (\Throwable $exception) {
+            $imageStorage->deleteImage($stored['disk'], $stored['path']);
+            throw $exception;
+        }
+
+        if ($previous && ($previous->disk !== $stored['disk'] || $previous->path !== $stored['path'])) {
+            $imageStorage->deleteImage($previous->disk, $previous->path);
+        }
+
+        return $stored['url'];
     }
 
     private function formatCouponsForTextarea(array $coupons): string

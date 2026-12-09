@@ -15,7 +15,8 @@ class ReturnService
     public function createReturn(int $saleId, int $userId, array $items, ?string $reason = null, string $refundMethod = 'cash'): ReturnModel
     {
         return DB::transaction(function () use ($saleId, $userId, $items, $reason, $refundMethod) {
-            $sale = Sale::query()->with('items')->findOrFail($saleId);
+            $sale = Sale::query()->recordedInvoices()->lockForUpdate()->findOrFail($saleId);
+            $sale->load(['items' => fn ($query) => $query->orderBy('id')]);
             $items = collect($items)
                 ->filter(fn ($item) => (float) ($item['quantity'] ?? 0) > 0)
                 ->values()
@@ -28,14 +29,15 @@ class ReturnService
             }
 
             $saleItems = $sale->items->keyBy('product_id');
-            $alreadyReturnedQtyByProduct = ReturnItem::query()
-                ->select('product_id', DB::raw('SUM(quantity) as returned_qty'))
+            $returnedByProduct = ReturnItem::query()
+                ->selectRaw('product_id, SUM(quantity) as quantity, SUM(line_total) as total, SUM(tax_amount) as tax')
                 ->whereHas('returnModel', function ($query) use ($sale) {
                     $query->where('sale_id', $sale->id)
                         ->where('status', 'completed');
                 })
                 ->groupBy('product_id')
-                ->pluck('returned_qty', 'product_id');
+                ->get()->keyBy('product_id');
+            $netTotals = $this->netLineTotals($sale);
 
             $products = Product::query()
                 ->with('kitItems.componentProduct')
@@ -65,9 +67,10 @@ class ReturnService
                     ]);
                 }
 
-                $quantity = (float) $item['quantity'];
-                $alreadyReturned = (float) ($alreadyReturnedQtyByProduct->get((int) $item['product_id']) ?? 0);
-                $availableToReturn = (float) $saleItem->quantity - $alreadyReturned;
+                $quantity = round((float) $item['quantity'], 3);
+                $previous = $returnedByProduct->get($saleItem->product_id);
+                $alreadyReturned = (float) ($previous->quantity ?? 0);
+                $availableToReturn = round((float) $saleItem->quantity - $alreadyReturned, 3);
 
                 if ($quantity <= 0 || $quantity > $availableToReturn) {
                     throw ValidationException::withMessages([
@@ -75,10 +78,15 @@ class ReturnService
                     ]);
                 }
 
-                $lineTotal = round((float) $saleItem->line_total * ($quantity / (float) $saleItem->quantity), 2);
-                $taxAmount = round((float) $saleItem->tax_amount * ($quantity / (float) $saleItem->quantity), 2);
+                $ratio = ($alreadyReturned + $quantity) / (float) $saleItem->quantity;
+                $lineTotal = round(max(0, round($netTotals[$saleItem->id] * $ratio, 2) - (float) ($previous->total ?? 0)), 2);
+                $taxAmount = min($lineTotal, round(max(0, round((float) $saleItem->tax_amount * $ratio, 2) - (float) ($previous->tax ?? 0)), 2));
                 $total += $lineTotal;
-                $alreadyReturnedQtyByProduct->put((int) $item['product_id'], $alreadyReturned + $quantity);
+                $returnedByProduct->put($saleItem->product_id, (object) [
+                    'quantity' => $alreadyReturned + $quantity,
+                    'total' => (float) ($previous->total ?? 0) + $lineTotal,
+                    'tax' => (float) ($previous->tax ?? 0) + $taxAmount,
+                ]);
 
                 ReturnItem::query()->create([
                     'company_id' => $return->company_id,
@@ -102,21 +110,25 @@ class ReturnService
                 app(InventoryTrackingService::class)->restore($product, $sale, $quantity);
             }
 
-            $previousRefunds = (float) ReturnModel::query()
-                ->where('sale_id', $sale->id)
+            $total = round($total, 2);
+            $credit = $sale->order_source === Sale::SOURCE_POS || $sale->isEcommerceCashOnDelivery()
+                ? min($total, $sale->outstandingAmount())
+                : 0;
+            $refund = round($total - $credit, 2);
+            $previousRefunds = (float) $sale->returns()
                 ->where('status', 'completed')
                 ->whereKeyNot($return->id)
-                ->sum('total');
-            $availableToRefund = round(max(0, (float) $sale->paid_total - $previousRefunds), 2);
+                ->sum(DB::raw('total - credit_amount'));
+            $availableToRefund = round(max(0, $sale->receivablePaidTotal() - $previousRefunds), 2);
 
-            if ($total > $availableToRefund + 0.0001) {
+            if ($refund > $availableToRefund) {
                 throw ValidationException::withMessages([
                     'items' => 'El reembolso supera el valor que el cliente ha pagado y aún está disponible para devolver.',
                 ]);
             }
 
             $cashSession = null;
-            if ($refundMethod === 'cash') {
+            if ($refund > 0 && $refundMethod === 'cash') {
                 // El reembolso debe salir de la misma caja física que recibió la
                 // venta. Si esa caja ya se cerró, el usuario que lo procesa debe
                 // tener una caja abierta en la sucursal.
@@ -138,7 +150,14 @@ class ReturnService
                 }
             }
 
-            $return->update(['total' => $total]);
+            $return->update(['total' => $total, 'credit_amount' => $credit]);
+            if ($credit > 0) {
+                $sale->return_credit_total = round((float) $sale->return_credit_total + $credit, 2);
+                if ($sale->order_source === Sale::SOURCE_POS) {
+                    $sale->status = $sale->outstandingAmount() > 0 ? Sale::STATUS_PENDING : Sale::STATUS_PAID;
+                }
+                $sale->save();
+            }
             app(AccountingPostingService::class)->postReturn($return, $userId);
 
             if ($cashSession) {
@@ -146,7 +165,7 @@ class ReturnService
                     session: $cashSession,
                     userId: $userId,
                     type: 'OUT',
-                    amount: $total,
+                    amount: $refund,
                     category: 'refund_cash',
                     reason: "Reembolso devolución venta #{$sale->sale_number}",
                     sourceType: ReturnModel::class,
@@ -156,6 +175,25 @@ class ReturnService
 
             return $return->load('items');
         });
+    }
+
+    private function netLineTotals(Sale $sale): array
+    {
+        $gross = (float) $sale->items->sum('line_total');
+        $discount = round(max(0, $gross - max(0, (float) $sale->total - (float) $sale->shipping_total)), 2);
+        $base = $sale->items->sum(fn ($item) => max(0, (float) $item->line_total - (float) $item->tax_amount));
+        $share = 0.0;
+        $allocated = 0.0;
+        $totals = [];
+
+        foreach ($sale->items as $item) {
+            $share += max(0, (float) $item->line_total - (float) $item->tax_amount);
+            $cumulative = $base > 0 ? round($discount * $share / $base, 2) : 0;
+            $totals[$item->id] = round(max(0, (float) $item->line_total - ($cumulative - $allocated)), 2);
+            $allocated = $cumulative;
+        }
+
+        return $totals;
     }
 
     private function applyInventoryMovementsForReturnLine(

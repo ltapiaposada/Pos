@@ -8,7 +8,8 @@
                 <p class="page-subtitle">{{ $order->customer?->name }} · {{ $statusOptions[$order->status] ?? $order->status }}</p>
             </div>
             <div class="page-actions">
-                <a href="{{ route('optometry.orders.print', $order) }}" class="btn btn-outline btn-sm" onclick="window.open(this.href, 'medical_order_print', 'width=1024,height=768,scrollbars=yes,resizable=yes'); return false;">Imprimir</a>
+                <a href="{{ route('optometry.orders.print', $order) }}" class="btn btn-outline btn-sm" target="_blank" rel="noopener">Ver PDF e imprimir</a>
+                <a href="{{ route('optometry.orders.pdf', $order) }}" class="btn btn-primary btn-sm">Descargar PDF</a>
                 @if ($order->status === \App\Models\MedicalOrder::STATUS_ACTIVE)
                     <a href="{{ route('pos.index', ['customer_id' => $order->customer_id, 'medical_order_id' => $order->id]) }}" class="btn btn-primary btn-sm">Usar en venta</a>
                 @endif

@@ -24,6 +24,21 @@ class BusinessCurrencyTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_settings_without_saved_preferences_show_cop_zero_shipping_and_empty_coupons(): void
+    {
+        $this->seed();
+        $admin = User::query()->where('email', 'admin@pos.test')->firstOrFail();
+        Setting::withoutGlobalScopes()->where('company_id', $admin->company_id)->where('key', 'business')
+            ->update(['value' => '[]']);
+        Setting::forgetValue('business', $admin->company_id);
+
+        $this->actingAs($admin)->get(route('settings.edit'))
+            ->assertOk()
+            ->assertSee('name="currency" value="COP"', false)
+            ->assertSee('value="0"', false)
+            ->assertViewHas('ecommerceCouponsText', '');
+    }
+
     public function test_pos_sale_uses_business_currency(): void
     {
         $this->seed();

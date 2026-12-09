@@ -24,6 +24,7 @@ class Purchase extends Model
         'invoice_number',
         'subtotal',
         'tax_total',
+        'tax_is_recoverable',
         'total',
         'paid_total',
         'balance_total',
@@ -35,6 +36,7 @@ class Purchase extends Model
     protected $casts = [
         'subtotal' => 'decimal:2',
         'tax_total' => 'decimal:2',
+        'tax_is_recoverable' => 'boolean',
         'total' => 'decimal:2',
         'paid_total' => 'decimal:2',
         'balance_total' => 'decimal:2',

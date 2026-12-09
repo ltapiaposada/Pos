@@ -7,6 +7,7 @@ use App\Http\Requests\PayablePaymentRequest;
 use App\Http\Requests\ReceivableCollectionRequest;
 use App\Http\Requests\VoidCreditPaymentRequest;
 use App\Models\CashRegisterSession;
+use App\Models\ExpensePayable;
 use App\Models\Payment;
 use App\Models\Purchase;
 use App\Models\PurchasePayment;
@@ -25,11 +26,11 @@ class CreditControlController extends Controller
                 'branch:id,name',
                 'customer:id,name',
                 'user:id,name',
-                'payments' => fn ($q) => $q->orderByDesc('paid_at')->orderByDesc('id'),
-                'payments.voidedBy:id,name',
+                'cashOnDeliveryPayment',
+                'receivablePayments' => fn ($q) => $q->orderByDesc('paid_at')->orderByDesc('id'),
+                'receivablePayments.voidedBy:id,name',
             ])
-            ->where('order_source', Sale::SOURCE_POS)
-            ->whereRaw('total > paid_total')
+            ->withOutstandingReceivable()
             ->orderByDesc('sold_at')
             ->orderByDesc('id')
             ->paginate(20);
@@ -40,9 +41,9 @@ class CreditControlController extends Controller
     public function collectReceivable(ReceivableCollectionRequest $request, Sale $sale, AccountingPostingService $postingService)
     {
         DB::transaction(function () use ($request, $sale, $postingService) {
-            $sale->refresh();
+            $sale = Sale::query()->collectible()->lockForUpdate()->findOrFail($sale->id);
             $amount = round((float) $request->input('amount'), 2);
-            $outstanding = round(max(0, (float) $sale->total - (float) $sale->paid_total), 2);
+            $outstanding = $sale->outstandingAmount();
 
             if ($outstanding <= 0) {
                 throw ValidationException::withMessages([
@@ -65,12 +66,14 @@ class CreditControlController extends Controller
                 'paid_at' => now(),
             ]);
 
-            $newPaidTotal = round((float) $sale->paid_total + $amount, 2);
-            $newBalance = round(max(0, (float) $sale->total - $newPaidTotal), 2);
+            $newPaidTotal = round($sale->receivablePaidTotal() + $amount, 2);
+            $newBalance = round($outstanding - $amount, 2);
 
             $sale->update([
                 'paid_total' => $newPaidTotal,
-                'status' => $newBalance > 0 ? Sale::STATUS_PENDING : Sale::STATUS_PAID,
+                'status' => $sale->order_source === Sale::SOURCE_POS
+                    ? ($newBalance > 0 ? Sale::STATUS_PENDING : Sale::STATUS_PAID)
+                    : $sale->status,
             ]);
 
             $postingService->postSaleCollection($sale, $method, $amount, $request->user()->id);
@@ -107,7 +110,14 @@ class CreditControlController extends Controller
             ->orderByDesc('id')
             ->paginate(20);
 
-        return view('accounting.credit.payables', compact('purchases'));
+        $expensePayables = ExpensePayable::query()
+            ->with(['journalEntry', 'supplier', 'branch', 'payments' => fn ($query) => $query->latest('paid_at')->latest('id')])
+            ->withSum('activePayments as paid_total', 'amount')
+            ->latest('id')
+            ->paginate(20, ['*'], 'expenses_page')
+            ->withQueryString();
+
+        return view('accounting.credit.payables', compact('purchases', 'expensePayables'));
     }
 
     public function payPayable(PayablePaymentRequest $request, Purchase $purchase, AccountingPostingService $postingService)
@@ -178,8 +188,14 @@ class CreditControlController extends Controller
         }
 
         DB::transaction(function () use ($request, $sale, $payment, $postingService) {
-            $sale->refresh();
-            $payment->refresh();
+            $sale = Sale::query()->collectible()->lockForUpdate()->findOrFail($sale->id);
+            $payment = Payment::query()->lockForUpdate()->findOrFail($payment->id);
+
+            if (in_array($payment->method, [Payment::METHOD_CREDIT, Payment::METHOD_CASH_ON_DELIVERY], true)) {
+                throw ValidationException::withMessages([
+                    'reason' => 'El crédito original no es un abono y no puede anularse desde cartera.',
+                ]);
+            }
 
             if ($payment->voided_at) {
                 throw ValidationException::withMessages([
@@ -193,17 +209,21 @@ class CreditControlController extends Controller
                 'void_reason' => $request->input('reason'),
             ]);
 
-            $paidTotal = (float) Payment::query()
-                ->where('sale_id', $sale->id)
+            $paidTotal = (float) $sale->receivablePayments()
                 ->whereNull('voided_at')
                 ->sum('amount');
 
             $newPaidTotal = round($paidTotal, 2);
-            $newBalance = round(max(0, (float) $sale->total - $newPaidTotal), 2);
+            $alreadyRefunded = (float) $sale->returns()->where('status', 'completed')->sum(DB::raw('total - credit_amount'));
+            if ($newPaidTotal < $alreadyRefunded) {
+                throw ValidationException::withMessages(['reason' => 'Este abono no puede anularse porque financia un reembolso registrado.']);
+            }
+            $sale->paid_total = $newPaidTotal;
 
             $sale->update([
-                'paid_total' => $newPaidTotal,
-                'status' => $newBalance > 0 ? Sale::STATUS_PENDING : Sale::STATUS_PAID,
+                'status' => $sale->order_source === Sale::SOURCE_POS
+                    ? ($sale->outstandingAmount() > 0 ? Sale::STATUS_PENDING : Sale::STATUS_PAID)
+                    : $sale->status,
             ]);
 
             $postingService->postSaleCollectionVoid($sale, (string) $payment->method, (float) $payment->amount, $request->user()->id);

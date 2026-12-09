@@ -13,9 +13,9 @@ Solo e-commerce usa el subdominio para identificar la empresa. POS y administrac
 | API/canónico e-commerce | `tienda.tudominio.com` | `/home/USUARIO/pos-platform/ecommerce/public` |
 | Tienda por empresa | `*.tudominio.com` | `/home/USUARIO/pos-platform/ecommerce/public` |
 
-Por ejemplo, `cafeteria-sol.tudominio.com` y `optica-centro.tudominio.com` llegan a la misma aplicación e-commerce. Esta consulta el host, lo busca en `storefronts.domain` y así identifica el tenant correcto. Los hosts reservados `pos`, `admin` y `tienda` se configuran explícitamente antes del comodín.
+Por ejemplo, `cafeteria-sol.tudominio.com` y `optica-centro.tudominio.com` llegan a la misma aplicación e-commerce. Esta busca el host en `administracion.companies.domain` y carga los ajustes de tienda por `company_id`. Registra los nuevos dominios de tienda en Compañías y completa su activación. Los hosts reservados `pos`, `admin` y `tienda` se configuran explícitamente antes del comodín.
 
-En el panel DNS se debe crear un registro wildcard `*.tudominio.com` hacia el hosting y, en el panel de hosting, un subdominio wildcard que apunte a `ecommerce/public`. La ruta exacta puede cambiar según el proveedor. Nunca se debe apuntar el dominio a la raíz de la aplicación; siempre debe apuntar a `public`.
+En el panel DNS se debe crear un registro wildcard `*.tudominio.com` hacia el hosting y, en el panel de hosting, un subdominio wildcard que apunte a `ecommerce/public`. Configura también TLS para el comodín. En producción, `*.visionatiempo.com` apunta a `/home/visionat/tienda.visionatiempo.com/public`. El dominio principal y los dominios explícitos tienen sus propias entradas en cPanel. Al crear el comodín en esa cuenta, primero se desmarcó la opción de compartir raíz y luego se escribió el dominio para habilitar la ruta pública de E-commerce.
 
 ## Bases de datos
 
@@ -56,34 +56,38 @@ MIGRATIONS_TABLE=administracion_migrations
 QUEUE_CONNECTION=sync
 POS_API_URL=https://pos.tudominio.com
 ECOMMERCE_API_URL=https://tienda.tudominio.com
+ADMIN_INITIAL_EMAIL=correo-del-administrador
+ADMIN_INITIAL_PASSWORD=contraseña-generada-para-el-alta
 ```
 
 Usar un valor aleatorio largo e idéntico para `INTERNAL_API_TOKEN` en las tres aplicaciones. No usar `local-internal-token` en producción.
+Configurar `SEED_DEMO_DATA=false` en el POS. En el POS y E-commerce, ajustar `ADMIN_DB_*` para conectar con la base de Administración.
 
-## Instalación
+## Instalación inicial
 
 Desde la raíz de cada aplicación, después de cargar los archivos o clonar el repositorio:
 
 ```bash
 composer install --no-dev --optimize-autoloader
 php artisan key:generate
-php artisan migrate --force
+php artisan migrate --seed --force
 php artisan config:cache
 php artisan route:cache
 php artisan view:cache
 ```
 
-Ejecutar primero Administración, luego POS y finalmente e-commerce.
+Ejecutar primero Administración, luego POS y finalmente E-commerce.
 Administración debe existir antes de POS porque contiene el maestro de
-compañías. E-commerce no tiene migraciones Laravel genéricas para evitar que
-cree tablas que ya pertenecen al POS.
+compañías. El usuario inicial de Administración se crea con las credenciales
+configuradas para el alta. Quitar esas variables después de crear la cuenta,
+ya que volver a sembrar la base con ellas actualiza su contraseña.
 
 ## Operación sin workers
 
 - Crear una empresa desde administración ejecuta el aprovisionamiento de POS y tienda en la misma solicitud.
 - La tienda intenta sincronizar catálogo y disponibilidad al abrir el dominio. Si POS no está disponible, muestra la última proyección disponible y no permite confirmar ventas sin POS.
-- El checkout crea la venta directamente en POS y usa una llave de idempotencia para no duplicarla.
-- Los eventos de estado se envían durante la misma solicitud. Si falla la comunicación, se conserva el evento y se puede ejecutar manualmente desde POS: `php artisan integration:deliver-outbox`.
+- El checkout crea la venta directamente en POS y usa una llave de idempotencia para no duplicarla. La tienda guarda el resultado que devuelve el POS. El evento de creación queda en la bandeja de salida sin hacer una llamada de retorno durante el checkout.
+- Los cambios de estado desde POS se envían a la tienda después de guardarse. Si falla la comunicación, se conserva el evento y se puede reintentar desde POS con `php artisan integration:deliver-outbox`.
 - Si un aprovisionamiento falla, se puede reintentar con `POST /api/v1/tenants/{tenantUuid}/provisioning/{jobId}/retry` incluyendo `X-Internal-Token`.
 
 Keycloak no se instala dentro de este hosting. Si más adelante se necesita SSO, debe usarse un Keycloak administrado o un VPS independiente.

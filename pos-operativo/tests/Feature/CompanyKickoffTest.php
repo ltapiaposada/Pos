@@ -43,7 +43,7 @@ class CompanyKickoffTest extends TestCase
 
         $this->assertTrue($company->fresh()->kickoff_completed);
         $this->assertDatabaseHas('branches', ['company_id' => $company->id, 'name' => 'Sucursal Principal']);
-        $this->assertDatabaseHas('categories', ['company_id' => $company->id, 'name' => 'Bebidas']);
+        $this->assertDatabaseMissing('categories', ['company_id' => $company->id]);
         $this->assertDatabaseHas('customers', [
             'company_id' => $company->id,
             'name' => 'Consumidor Final',

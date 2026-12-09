@@ -49,7 +49,7 @@ class SaleFlowTest extends TestCase
         $response->assertSessionHasErrors('cash_register');
     }
 
-    public function test_sale_creates_records_and_updates_stock(): void
+    public function test_cash_sale_with_change_records_net_amount_and_updates_stock(): void
     {
         $this->seed();
         $user = User::where('email', 'cashier@pos.test')->first();
@@ -77,13 +77,25 @@ class SaleFlowTest extends TestCase
             'payments' => json_encode([
                 [
                     'method' => 'cash',
-                    'amount' => 2.78,
+                    'amount' => 3.00,
                 ],
             ]),
         ];
 
+        $this->post(route('pos.checkout'), array_replace($payload, [
+            'payments' => [['method' => 'card', 'amount' => 3.00]],
+        ]))->assertSessionHasErrors('payments');
+        $this->post(route('pos.checkout'), array_replace($payload, [
+            'payments' => [
+                ['method' => 'cash', 'amount' => 2.60],
+                ['method' => 'credit', 'amount' => 0.40],
+            ],
+        ]))->assertSessionHasErrors('payments');
+        $this->assertDatabaseCount('sales', 0);
+
         $response = $this->post(route('pos.checkout'), $payload);
         $response->assertRedirect();
+        $response->assertSessionHasNoErrors();
 
         $this->assertDatabaseCount('sales', 1);
         $this->assertDatabaseCount('sale_items', 1);
@@ -99,9 +111,23 @@ class SaleFlowTest extends TestCase
         $this->assertStringStartsWith('VS-', $entry->entry_number);
 
         $sale = Sale::query()->firstOrFail();
+        $this->assertEquals(2.78, (float) $sale->paid_total);
+        $this->assertEquals(0.22, (float) $sale->change_total);
+        $this->assertDatabaseHas('payments', ['sale_id' => $sale->id, 'method' => 'cash', 'amount' => 2.78]);
+        $this->assertDatabaseHas('cash_movements', ['category' => 'sale_cash', 'amount' => 2.78]);
+        $this->assertEquals(2.78, (float) JournalEntryLine::query()
+            ->where('journal_entry_id', $entry->id)
+            ->whereHas('account', fn ($q) => $q->where('code', '1105'))
+            ->value('debit'));
         $this->get(route('sales.show', $sale))
             ->assertOk()
             ->assertSee('Detalle de venta y pagos');
+
+        $admin = User::query()->where('email', 'admin@pos.test')->firstOrFail();
+        $this->actingAs($admin)->get(route('reports.index'))->assertOk()
+            ->assertViewHas('salesByPayment', fn ($rows) => $rows->count() === 1
+                && $rows->first()->method === 'cash'
+                && (float) $rows->first()->total === 2.78);
     }
 
     public function test_sale_of_kit_decreases_component_stock(): void

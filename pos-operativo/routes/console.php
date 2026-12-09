@@ -2,6 +2,7 @@
 
 use App\Models\Branch;
 use App\Models\Company;
+use App\Models\CompanyAsset;
 use App\Models\Setting;
 use App\Models\User;
 use Illuminate\Foundation\Inspiring;
@@ -349,7 +350,7 @@ Artisan::command('app:prepare-go-live
     $business = is_array($business) ? $business : [];
 
     if ($businessName = trim((string) $this->option('business-name'))) {
-        $business['name'] = $businessName;
+        $company->update(['name' => $businessName]);
         $this->line("OK  Business name updated to {$businessName}");
     }
 
@@ -364,13 +365,19 @@ Artisan::command('app:prepare-go-live
     }
 
     if ($logoUrl = trim((string) $this->option('logo-url'))) {
-        $business['logo_url'] = $logoUrl;
-        $this->line('OK  Logo URL updated');
+        CompanyAsset::withoutGlobalScopes()->updateOrCreate(
+            ['company_id' => $company->id, 'type' => CompanyAsset::TYPE_LOGO],
+            ['disk' => 'external', 'path' => $logoUrl, 'url' => $logoUrl],
+        );
+        $this->line('OK  Logo route registered');
     }
 
     if ($paymentQrUrl = trim((string) $this->option('payment-qr-url'))) {
-        $business['payment_qr_url'] = $paymentQrUrl;
-        $this->line('OK  Payment QR URL updated');
+        CompanyAsset::withoutGlobalScopes()->updateOrCreate(
+            ['company_id' => $company->id, 'type' => CompanyAsset::TYPE_PAYMENT_QR],
+            ['disk' => 'external', 'path' => $paymentQrUrl, 'url' => $paymentQrUrl],
+        );
+        $this->line('OK  Payment QR route registered');
     }
 
     $coupons = $parseCouponOptions((array) $this->option('coupon'));

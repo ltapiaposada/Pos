@@ -13,7 +13,7 @@ class DashboardController extends Controller
         $branchId = $request->user()->branch_id;
         $today = now()->startOfDay();
 
-        $salesQuery = Sale::query()->where('sold_at', '>=', $today);
+        $salesQuery = Sale::query()->recordedInvoices()->where('sold_at', '>=', $today);
         if ($branchId) {
             $salesQuery->where('branch_id', $branchId);
         }
@@ -28,6 +28,7 @@ class DashboardController extends Controller
             ->count();
 
         $recentSales = Sale::query()
+            ->recordedInvoices()
             ->when($branchId, fn ($q) => $q->where('branch_id', $branchId))
             ->orderByDesc('sold_at')
             ->take(5)

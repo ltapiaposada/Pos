@@ -5,19 +5,22 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\Company;
 use App\Models\Customer;
+use App\Models\Appointment;
+use App\Models\Product;
 use App\Models\Sale;
 use App\Models\User;
 use App\Services\EcommerceEventPublisher;
 use App\Services\EcommerceOrderService;
 use App\Services\SubscriptionAccessService;
+use App\Services\AppointmentAvailabilityService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 class InternalOrderController extends Controller
 {
-    public function store(Request $request, EcommerceOrderService $orders, EcommerceEventPublisher $events): JsonResponse
+    public function store(Request $request, EcommerceOrderService $orders, EcommerceEventPublisher $events, AppointmentAvailabilityService $availability): JsonResponse
     {
         $data = $request->validate([
             'external_order_uuid' => ['required', 'uuid'],
@@ -31,10 +34,13 @@ class InternalOrderController extends Controller
             'items' => ['required', 'array', 'min:1'],
             'items.*.product_id' => ['required', 'integer'],
             'items.*.quantity' => ['required', 'numeric', 'gt:0'],
+            'items.*.appointment_at' => ['nullable', 'date', 'after:now'],
             'payment_method' => ['nullable', 'string', 'max:30'],
             'payment_reference' => ['nullable', 'string', 'max:100'],
             'delivery_address' => ['nullable', 'string', 'max:255'],
             'coupon_code' => ['nullable', 'string', 'max:50'],
+            'expected_total_before_coupon' => ['nullable', 'numeric', 'min:0', 'required_with:expected_currency'],
+            'expected_currency' => ['nullable', 'string', 'max:10', 'required_with:expected_total_before_coupon'],
             'customer_note' => ['nullable', 'string', 'max:500'],
         ]);
 
@@ -48,7 +54,7 @@ class InternalOrderController extends Controller
         $request->attributes->set('public_company_id', $company->id);
         $request->attributes->set('public_company', $company);
 
-        $sale = DB::transaction(function () use ($data, $company, $orders): Sale {
+        $sale = DB::transaction(function () use ($data, $company, $orders, $availability): Sale {
             $customer = Customer::withoutGlobalScopes()->firstOrCreate(
                 ['company_id' => $company->id, 'external_customer_uuid' => $data['customer']['external_customer_uuid']],
                 [
@@ -68,7 +74,7 @@ class InternalOrderController extends Controller
 
             $integrationUser = User::withoutGlobalScopes()->where('company_id', $company->id)->orderBy('id')->firstOrFail();
 
-            return $orders->createOrder(
+            $sale = $orders->createOrder(
                 cartItems: $data['items'],
                 customerId: $customer->id,
                 userId: $integrationUser->id,
@@ -78,11 +84,47 @@ class InternalOrderController extends Controller
                 couponCode: $data['coupon_code'] ?? null,
                 customerNote: $data['customer_note'] ?? null,
                 externalOrderUuid: $data['external_order_uuid'],
+                expectedTotalBeforeCoupon: isset($data['expected_total_before_coupon']) ? (float) $data['expected_total_before_coupon'] : null,
+                expectedCurrency: $data['expected_currency'] ?? null,
             );
+
+            foreach ($data['items'] as $item) {
+                if (empty($item['appointment_at'])) {
+                    continue;
+                }
+
+                $product = Product::withoutGlobalScopes()
+                    ->where('company_id', $company->id)
+                    ->find($item['product_id']);
+                if (! $product || $product->product_type !== Product::TYPE_SERVICE) {
+                    throw ValidationException::withMessages(['items' => 'Solo los servicios pueden reservarse como cita.']);
+                }
+                if ((float) $item['quantity'] !== 1.0) {
+                    throw ValidationException::withMessages(['items' => 'Cada cita debe corresponder a un solo servicio.']);
+                }
+                if (! $availability->isAvailable($company->id, $item['appointment_at'])) {
+                    throw ValidationException::withMessages(['items' => 'Ese horario ya no está disponible. Selecciona otro horario.']);
+                }
+
+                Appointment::withoutGlobalScopes()->create([
+                    'company_id' => $company->id,
+                    'branch_id' => $sale->branch_id,
+                    'customer_id' => $customer->id,
+                    'product_id' => $product->id,
+                    'sale_id' => $sale->id,
+                    'scheduled_at' => $item['appointment_at'],
+                    'duration_minutes' => $availability->slotMinutes($company->id, $item['appointment_at']),
+                    'status' => Appointment::STATUS_PENDING,
+                    'source' => 'ecommerce',
+                    'notes' => $data['customer_note'] ?? null,
+                ]);
+            }
+
+            return $sale;
         });
 
-        $eventUuid = $this->recordEvent('pos.order.created', ['external_order_uuid' => $sale->external_order_uuid, 'status' => $sale->status]);
-        $events->publish($eventUuid);
+        // The storefront is waiting for this response to save the new order.
+        $events->record('pos.order.created', ['external_order_uuid' => $sale->external_order_uuid, 'status' => $sale->status]);
 
         return $this->saleResponse($sale, 201);
     }
@@ -95,25 +137,10 @@ class InternalOrderController extends Controller
         abort_unless(app(SubscriptionAccessService::class)->canUseService($company), 402, 'El servicio POS no está habilitado o su suscripción no está pagada.');
         $sale->update(['status' => $data['status']]);
 
-        $eventUuid = $this->recordEvent('pos.order.status_changed', ['external_order_uuid' => $sale->external_order_uuid, 'status' => $sale->status]);
+        $eventUuid = $events->record('pos.order.status_changed', ['external_order_uuid' => $sale->external_order_uuid, 'status' => $sale->status]);
         $events->publish($eventUuid);
 
         return $this->saleResponse($sale);
-    }
-
-    private function recordEvent(string $type, array $payload): string
-    {
-        $eventUuid = (string) Str::uuid();
-
-        DB::table('integration_outbox_events')->insert([
-            'event_uuid' => $eventUuid,
-            'event_type' => $type,
-            'payload' => json_encode($payload, JSON_THROW_ON_ERROR),
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
-
-        return $eventUuid;
     }
 
     private function saleResponse(Sale $sale, int $status = 200): JsonResponse
