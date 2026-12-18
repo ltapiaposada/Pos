@@ -48,6 +48,18 @@ final class SpanishLabel
         };
     }
 
+    public static function announcementStatus(?string $status): string
+    {
+        return match ($status) {
+            'queued' => 'En cola',
+            'sending' => 'Enviando',
+            'sent' => 'Enviado',
+            'partial' => 'Envío parcial',
+            'failed' => 'Fallido',
+            default => self::fallback($status),
+        };
+    }
+
     public static function billingPeriod(?string $period): string
     {
         return match ($period) {

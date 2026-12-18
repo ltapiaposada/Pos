@@ -1,6 +1,6 @@
 Hola {{ $user->name }},
 
-Solicitaste cambiar la contraseña de tu cuenta de Administración Adanis.
+Solicitaste cambiar la contraseña de tu cuenta de Administración Saturnext.
 
 Crea una nueva contraseña aquí:
 {{ $url }}

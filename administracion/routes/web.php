@@ -2,6 +2,8 @@
 
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\AccountController;
+use App\Http\Controllers\AnnouncementController;
+use App\Http\Controllers\AnnouncementTemplateController;
 use App\Http\Controllers\UserDirectoryController;
 use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\Auth\AuthenticatedSessionController;
@@ -60,6 +62,22 @@ Route::get('/companies/{company}/payments', [PaymentController::class, 'company'
 Route::post('/companies/{company}/payments', [PaymentController::class, 'store'])->name('companies.payments.store');
 Route::put('/companies/{company}/payments/{payment}', [PaymentController::class, 'update'])->name('companies.payments.update');
 Route::delete('/companies/{company}/payments/{payment}', [PaymentController::class, 'destroy'])->name('companies.payments.destroy');
+Route::get('/novedades', [AnnouncementController::class, 'index'])->name('announcements.index');
+Route::get('/novedades/redactar', [AnnouncementController::class, 'create'])->name('announcements.create');
+Route::post('/novedades/redactar', [AnnouncementController::class, 'create'])->name('announcements.edit-draft');
+Route::post('/novedades/vista-previa', [AnnouncementController::class, 'preview'])->name('announcements.preview');
+Route::post('/novedades/enviar-prueba', [AnnouncementController::class, 'sendTest'])->middleware('throttle:10,1')->name('announcements.test');
+Route::post('/novedades', [AnnouncementController::class, 'store'])->middleware('throttle:10,1')->name('announcements.store');
+Route::get('/novedades/plantillas', [AnnouncementTemplateController::class, 'index'])->name('announcements.templates.index');
+Route::get('/novedades/plantillas/crear', [AnnouncementTemplateController::class, 'create'])->name('announcements.templates.create');
+Route::post('/novedades/plantillas', [AnnouncementTemplateController::class, 'store'])->name('announcements.templates.store');
+Route::match(['post', 'put'], '/novedades/plantillas/vista-previa', [AnnouncementTemplateController::class, 'previewDraft'])->name('announcements.templates.preview-draft');
+Route::get('/novedades/plantillas/{template}/vista-previa', [AnnouncementTemplateController::class, 'show'])->whereNumber('template')->name('announcements.templates.show');
+Route::get('/novedades/plantillas/{template}/editar', [AnnouncementTemplateController::class, 'edit'])->name('announcements.templates.edit');
+Route::put('/novedades/plantillas/{template}', [AnnouncementTemplateController::class, 'update'])->name('announcements.templates.update');
+Route::delete('/novedades/plantillas/{template}', [AnnouncementTemplateController::class, 'destroy'])->name('announcements.templates.destroy');
+Route::get('/novedades/{announcement}', [AnnouncementController::class, 'show'])->whereNumber('announcement')->name('announcements.show');
+Route::get('/novedades/{announcement}/duplicar', [AnnouncementController::class, 'duplicate'])->whereNumber('announcement')->name('announcements.duplicate');
 
 Route::post('/logout', [AuthenticatedSessionController::class, 'destroy'])->name('logout');
 });

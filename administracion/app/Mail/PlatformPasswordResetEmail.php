@@ -16,7 +16,7 @@ class PlatformPasswordResetEmail extends Mailable
     public function build(): self
     {
         return $this
-            ->subject('Restablece tu contraseña · Administración Adanis')
+            ->subject('Restablece tu contraseña · Administración Saturnext')
             ->view('emails.platform-password-reset')
             ->text('emails.platform-password-reset-text');
     }
