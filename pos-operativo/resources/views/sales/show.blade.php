@@ -51,6 +51,9 @@
                                 <tr>
                                     <td>
                                         {{ $item->product_name }}
+                                        @if ($item->is_gift)
+                                            <span class="badge badge-warning badge-sm ml-1"><i class="fa-solid fa-gift mr-1"></i>Regalo</span>
+                                        @endif
                                         @if ($item->serials->isNotEmpty())
                                             <div class="text-xs text-base-content/60">Seriales: {{ $item->serials->pluck('serial_number')->join(', ') }}</div>
                                         @endif

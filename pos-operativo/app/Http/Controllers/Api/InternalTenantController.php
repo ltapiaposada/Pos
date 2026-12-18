@@ -177,6 +177,43 @@ class InternalTenantController extends Controller
         );
     }
 
+    /** La agenda en línea solo existe para barbería y óptica; un POS normal no agenda citas. */
+    public function loyaltyProgram(Request $request, string $tenantUuid): JsonResponse
+    {
+        $company = $this->resolveCompany($request, $tenantUuid);
+        abort_unless(app(SubscriptionAccessService::class)->canUseService($company), 402, 'El servicio POS no está habilitado o su suscripción no está pagada.');
+
+        return response()->json(app(\App\Services\LoyaltyService::class)->publicProgram($company));
+    }
+
+    /** Quién invita con un código, para mostrarlo en el registro de la tienda. */
+    public function referralInvite(Request $request, string $tenantUuid, string $code): JsonResponse
+    {
+        $company = $this->resolveCompany($request, $tenantUuid);
+        abort_unless(app(SubscriptionAccessService::class)->canUseService($company), 402, 'El servicio POS no está habilitado o su suscripción no está pagada.');
+        $loyalty = app(\App\Services\LoyaltyService::class);
+        $program = $loyalty->publicProgram($company);
+        $referrer = $program['referrals'] ? $loyalty->findByReferralCode((int) $company->id, $code) : null;
+        abort_unless($referrer, 404, 'El enlace de invitación no es válido.');
+
+        return response()->json([
+            'referrer_name' => \Illuminate\Support\Str::of($referrer->name)->explode(' ')->first(),
+            'welcome' => $program['referrals']['referred_reward_title'],
+        ]);
+    }
+
+    public function customerLoyalty(Request $request, string $tenantUuid, string $externalCustomerUuid): JsonResponse
+    {
+        $company = $this->resolveCompany($request, $tenantUuid);
+        abort_unless(app(SubscriptionAccessService::class)->canUseService($company), 402, 'El servicio POS no está habilitado o su suscripción no está pagada.');
+        $customer = Customer::withoutGlobalScopes()
+            ->where('company_id', $company->id)
+            ->where('external_customer_uuid', $externalCustomerUuid)
+            ->firstOrFail();
+
+        return response()->json(app(\App\Services\LoyaltyService::class)->customerAccount($customer, $company));
+    }
+
     private function resolveCompany(Request $request, string $tenantUuid): Company
     {
         $company = Company::withoutGlobalScopes()->where('tenant_uuid', $tenantUuid)->firstOrFail();

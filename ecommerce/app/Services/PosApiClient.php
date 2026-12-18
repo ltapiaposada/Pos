@@ -64,6 +64,27 @@ class PosApiClient
             ->json('customer');
     }
 
+    /** @return array<string, mixed> */
+    public function loyaltyProgram(string $tenantUuid): array
+    {
+        return $this->request()->get("/api/v1/tenants/{$tenantUuid}/loyalty-program")->throw()->json() ?? [];
+    }
+
+    /** @return array<string, mixed> */
+    public function referralInvite(string $tenantUuid, string $code): array
+    {
+        return $this->request()->get("/api/v1/tenants/{$tenantUuid}/referrals/".rawurlencode($code))->throw()->json() ?? [];
+    }
+
+    /** @return array<string, mixed> */
+    public function customerLoyalty(string $tenantUuid, string $externalCustomerUuid): array
+    {
+        return $this->request()
+            ->get("/api/v1/tenants/{$tenantUuid}/customers/{$externalCustomerUuid}/loyalty")
+            ->throw()
+            ->json() ?? [];
+    }
+
     public function request(): PendingRequest
     {
         return Http::baseUrl(config('integration.pos_url'))

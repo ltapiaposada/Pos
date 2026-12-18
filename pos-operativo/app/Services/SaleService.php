@@ -59,6 +59,15 @@ class SaleService
                 return $item;
             })->all();
 
+            $redeemedReward = null;
+            if (! empty($payload['loyalty_reward_id'])) {
+                [$items, $redeemedReward] = app(LoyaltyService::class)->prepareRedemption(
+                    (int) $payload['loyalty_reward_id'],
+                    (int) ($payload['customer_id'] ?? 0),
+                    $items
+                );
+            }
+
             $inventoryProductIds = $products->values()
                 ->flatMap(function (Product $product) {
                     if ($product->product_type === Product::TYPE_KIT) {
@@ -105,6 +114,14 @@ class SaleService
                 $discountValue = (float) ($item['discount_value'] ?? 0);
                 $discountType = $item['discount_type'] ?? null;
                 $lineDiscount = 0.0;
+                $isGift = filter_var($item['is_gift'] ?? false, FILTER_VALIDATE_BOOLEAN);
+
+                // Regalo marcado por el cajero: la línea completa queda en $0.
+                // Si viene de un premio, gift_units ya limita el regalo a esas unidades.
+                if ($isGift && empty($item['gift_units'])) {
+                    $discountType = 'fixed';
+                    $discountValue = round($lineSubtotal, 2);
+                }
 
                 if ($discountType === 'percent') {
                     $lineDiscount = $lineSubtotal * ($discountValue / 100);
@@ -133,6 +150,7 @@ class SaleService
                     'unit_price' => $unitPrice,
                     'discount_type' => $discountType,
                     'discount_value' => $discountValue,
+                    'is_gift' => $isGift,
                     'tax_rate' => $taxRate,
                     'tax_amount' => $taxAmount,
                     'line_total' => $lineTotal,
@@ -155,9 +173,14 @@ class SaleService
 
             $globalDiscount = (float) ($payload['global_discount'] ?? 0);
             $discountTotal = round($discountTotal + min($globalDiscount, $subtotal), 2);
+            // Descuento de bienvenida del amigo referido sobre lo que queda por pagar.
+            $discountTotal = round($discountTotal + app(LoyaltyService::class)->rewardDiscountAmount(
+                $redeemedReward,
+                max(0, $subtotal - $discountTotal)
+            ), 2);
             $total = round(max(0, $subtotal - $discountTotal + $taxTotal), 2);
 
-            $payments = collect($payload['payments'])->map(function (array $payment): array {
+            $payments = collect($payload['payments'] ?? [])->map(function (array $payment): array {
                 $payment['amount'] = round((float) $payment['amount'], 2);
 
                 return $payment;
@@ -282,6 +305,8 @@ class SaleService
                     sourceId: $sale->id,
                 );
             }
+
+            app(LoyaltyService::class)->processSale($sale, $userId, $redeemedReward);
 
             return $sale->load(['items', 'payments', 'customer', 'user', 'branch']);
         });

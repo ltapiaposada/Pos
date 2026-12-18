@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\BelongsToCompany;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
@@ -49,14 +50,31 @@ class Customer extends Model
         return $customer;
     }
 
+    public function loyaltyStars()
+    {
+        return $this->hasMany(LoyaltyStar::class);
+    }
+
+    public function loyaltyRewards()
+    {
+        return $this->hasMany(LoyaltyReward::class);
+    }
+
     public function isFinalConsumer(): bool
     {
         return $this->document === self::FINAL_CONSUMER_DOCUMENT;
     }
 
+    /** Excluye al Consumidor Final sin perder a los clientes sin documento (NULL), como los registrados en la tienda. */
+    public function scopeExceptFinalConsumer(Builder $query): Builder
+    {
+        return $query->where(fn (Builder $q) => $q->whereNull('document')->orWhere('document', '!=', self::FINAL_CONSUMER_DOCUMENT));
+    }
+
     protected $fillable = [
         'company_id',
         'external_customer_uuid',
+        'referral_code',
         'user_id',
         'name',
         'document',

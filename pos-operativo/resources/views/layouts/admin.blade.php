@@ -339,7 +339,7 @@
                     <nav class="mt-2">
                         <ul class="nav sidebar-menu flex-column" data-lte-toggle="treeview" role="menu" data-accordion="false">
                             @php
-                                $salesMenuOpen = request()->routeIs('pos.*') || request()->routeIs('sales.*') || request()->routeIs('cash-register.*') || request()->routeIs('returns.*') || request()->routeIs('purchases.*');
+                                $salesMenuOpen = request()->routeIs('pos.*') || request()->routeIs('sales.*') || request()->routeIs('cash-register.*') || request()->routeIs('returns.*') || request()->routeIs('loyalty.*') || request()->routeIs('purchases.*');
                                 $catalogMenuOpen = request()->is('products*') || request()->is('categories*') || request()->is('customers*') || request()->is('branches*');
                                 $opsMenuOpen = request()->is('inventory*') || request()->routeIs('reports.*');
                                 $securityMenuOpen = request()->is('security/users*') || request()->is('security/roles*') || request()->is('settings*') || request()->is('taxes*');
@@ -395,6 +395,14 @@
                                                 <a href="{{ route('returns.create') }}" class="nav-link {{ request()->routeIs('returns.*') ? 'active' : '' }}">
                                                     <i class="nav-icon fa-regular fa-circle"></i>
                                                     <p>Devoluciones</p>
+                                                </a>
+                                            </li>
+                                        @endcan
+                                        @can('manage_loyalty')
+                                            <li class="nav-item">
+                                                <a href="{{ route('loyalty.index') }}" class="nav-link {{ request()->routeIs('loyalty.*') ? 'active' : '' }}">
+                                                    <i class="nav-icon fa-regular fa-star"></i>
+                                                    <p>Referidos</p>
                                                 </a>
                                             </li>
                                         @endcan

@@ -23,5 +23,6 @@ Route::patch('/carrito/{lineKey}', [StorefrontCartController::class, 'update'])-
 Route::delete('/carrito/{lineKey}', [StorefrontCartController::class, 'remove'])->name('shop.cart.remove');
 Route::get('/checkout', [StorefrontCartController::class, 'checkout'])->name('shop.checkout');
 Route::post('/checkout', [StorefrontCartController::class, 'placeOrder'])->name('shop.place-order');
+Route::get('/mis-estrellas', [\App\Http\Controllers\StorefrontLoyaltyController::class, 'index'])->name('shop.loyalty');
 Route::get('/mis-pedidos', [StorefrontCartController::class, 'orders'])->name('shop.orders.index');
 Route::get('/mis-pedidos/{externalOrderUuid}', [StorefrontCartController::class, 'orderShow'])->name('shop.orders.show');

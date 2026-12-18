@@ -6,17 +6,26 @@ use App\Services\PosApiClient;
 use App\Services\StorefrontCart;
 use App\Services\StorefrontContext;
 use App\Services\StorefrontCustomerSession;
+use App\Services\StorefrontLoyalty;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 class StorefrontCustomerAuthController extends Controller
 {
-    public function create(Request $request, StorefrontContext $context, StorefrontCart $cart): View
+    public function create(Request $request, StorefrontContext $context, StorefrontCart $cart, StorefrontLoyalty $loyalty): View
     {
         $context = $context->fromRequest($request);
+        $sessionKey = StorefrontLoyalty::inviteSessionKey($context['company']->id);
 
-        return view('storefront.auth.register', $context + ['cartCount' => $cart->count($context['company']->id)]);
+        // El enlace de invitación (?ref=CODIGO) se recuerda hasta que el amigo cree su cuenta.
+        $invite = $loyalty->invite($context['company'], $request->query('ref') ?: $request->session()->get($sessionKey));
+        $invite ? $request->session()->put($sessionKey, $invite['code']) : $request->session()->forget($sessionKey);
+
+        return view('storefront.auth.register', $context + [
+            'cartCount' => $cart->count($context['company']->id),
+            'invite' => $invite,
+        ]);
     }
 
     public function store(Request $request, StorefrontContext $context, PosApiClient $pos, StorefrontCustomerSession $session): RedirectResponse
@@ -30,8 +39,11 @@ class StorefrontCustomerAuthController extends Controller
             'password' => ['required', 'string', 'min:8', 'confirmed'],
         ]);
 
+        $inviteKey = StorefrontLoyalty::inviteSessionKey($context['company']->id);
+        $inviteCode = $request->session()->get($inviteKey);
+
         try {
-            $customer = $pos->registerContact($context['company']->tenant_uuid, $data);
+            $customer = $pos->registerContact($context['company']->tenant_uuid, $data + array_filter(['referral_code' => $inviteCode]));
         } catch (\Illuminate\Http\Client\RequestException $exception) {
             if ($exception->response->status() === 409) {
                 return redirect()->route('shop.password.request', ['email' => $data['email']])
@@ -45,6 +57,7 @@ class StorefrontCustomerAuthController extends Controller
         }
 
         $session->put($context['company']->id, $customer);
+        $request->session()->forget($inviteKey);
         $request->session()->regenerate();
 
         return redirect()->intended(route('storefront.index'))

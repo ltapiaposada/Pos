@@ -45,6 +45,7 @@ class StorefrontController extends Controller
             'preview' => $context['preview'],
             'storefrontPalette' => $context['palette'],
             'cartCount' => app(StorefrontCart::class)->count($company->id),
+            'loyaltyProgram' => app(\App\Services\StorefrontLoyalty::class)->program($company),
         ]);
     }
 }

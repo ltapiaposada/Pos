@@ -108,6 +108,7 @@ class ReturnService
                     inventoryService: $inventoryService
                 );
                 app(InventoryTrackingService::class)->restore($product, $sale, $quantity);
+                app(LoyaltyService::class)->revokeForReturn($sale, (int) $saleItem->product_id, $quantity);
             }
 
             $total = round($total, 2);

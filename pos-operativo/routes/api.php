@@ -10,6 +10,9 @@ Route::prefix('v1')->middleware('internal.service')->group(function (): void {
     Route::get('tenants/{tenantUuid}/catalog', [InternalTenantController::class, 'catalog']);
     Route::get('tenants/{tenantUuid}/storefront-theme', [InternalTenantController::class, 'storefrontTheme']);
     Route::get('tenants/{tenantUuid}/availability', [InternalTenantController::class, 'availability']);
+    Route::get('tenants/{tenantUuid}/loyalty-program', [InternalTenantController::class, 'loyaltyProgram']);
+    Route::get('tenants/{tenantUuid}/referrals/{code}', [InternalTenantController::class, 'referralInvite']);
+    Route::get('tenants/{tenantUuid}/customers/{externalCustomerUuid}/loyalty', [InternalTenantController::class, 'customerLoyalty']);
     Route::post('tenants/provision', [InternalTenantController::class, 'provision']);
     Route::post('tenants/{tenantUuid}/contacts', [InternalCustomerAccessController::class, 'register']);
     Route::post('tenants/{tenantUuid}/contacts/login', [InternalCustomerAccessController::class, 'login']);

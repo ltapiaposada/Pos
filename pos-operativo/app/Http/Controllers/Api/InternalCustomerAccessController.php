@@ -5,11 +5,13 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\Company;
 use App\Models\Customer;
+use App\Services\LoyaltyService;
 use App\Services\SubscriptionAccessService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 /** API interna para la cuenta compradora. El contacto del POS es la fuente de verdad. */
 class InternalCustomerAccessController extends Controller
@@ -30,6 +32,7 @@ class InternalCustomerAccessController extends Controller
             'password' => Hash::make($data['password']),
             'is_active' => true,
         ]);
+        $this->registerInvite($company, $customer, $request->input('referral_code'));
 
         return response()->json(['customer' => $this->customerPayload($customer)], 201);
     }
@@ -85,6 +88,32 @@ class InternalCustomerAccessController extends Controller
         $customer->fill($data)->save();
 
         return response()->json(['customer' => $this->customerPayload($customer)]);
+    }
+
+    /**
+     * Si el contacto llegó con el enlace de un cliente, queda registrado como su referido.
+     * Un código inválido o un programa apagado nunca impide crear la cuenta.
+     */
+    private function registerInvite(Company $company, Customer $customer, mixed $code): void
+    {
+        if (! is_string($code) || trim($code) === '') {
+            return;
+        }
+
+        $loyalty = app(LoyaltyService::class);
+        if (! $loyalty->publicProgram($company)['referrals']) {
+            return;
+        }
+        $referrer = $loyalty->findByReferralCode((int) $company->id, $code);
+        if (! $referrer) {
+            return;
+        }
+
+        try {
+            $loyalty->registerReferral($referrer, $customer);
+        } catch (ValidationException) {
+            // El amigo ya estaba referido o no cumple las condiciones: la cuenta se crea igual.
+        }
     }
 
     private function company(Request $request, string $tenantUuid): Company

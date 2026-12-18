@@ -30,6 +30,7 @@ class RolePermissionSeeder extends Seeder
             'manage_purchases',
             'manage_accounting',
             'manage_ecommerce_orders',
+            'manage_loyalty',
         ];
 
         foreach ($permissions as $permission) {
@@ -60,6 +61,7 @@ class RolePermissionSeeder extends Seeder
             'manage_purchases',
             'manage_accounting',
             'manage_ecommerce_orders',
+            'manage_loyalty',
         ]);
         $cashier->syncPermissions([
             'open_cash_register',

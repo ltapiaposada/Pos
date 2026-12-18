@@ -58,6 +58,9 @@
                         <tr>
                             <td>
                                 {{ $item->product_name }}
+                                @if ($item->is_gift)
+                                    <strong>(Regalo)</strong>
+                                @endif
                                 @if ($item->serials->isNotEmpty())
                                     <br><small>Seriales: {{ $item->serials->pluck('serial_number')->join(', ') }}</small>
                                 @endif

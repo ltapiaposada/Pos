@@ -11,6 +11,7 @@
         'orders' => 'Pedidos',
         'returns' => 'Devoluciones',
         'purchases' => 'Compras',
+        'loyalty' => 'Referidos',
         'overview' => 'Cajas de la empresa',
         'products' => 'Productos',
         'categories' => 'Categorias',

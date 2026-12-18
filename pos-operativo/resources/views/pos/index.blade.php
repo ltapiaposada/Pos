@@ -75,6 +75,25 @@
                                     Sin coincidencias
                                 </div>
                             </div>
+                            <div x-show="loyalty && loyalty.participates && (loyalty.stars_enabled || loyalty.rewards.length > 0)" x-cloak class="mt-2 rounded-xl border border-warning/30 bg-warning/5 px-3 py-2 text-xs" style="display: none;" data-pos-loyalty>
+                                <div x-show="loyalty?.stars_enabled" class="flex flex-wrap items-center gap-1">
+                                    <i class="fa-solid fa-star text-warning"></i>
+                                    <span class="font-semibold" x-text="`${loyalty?.stars ?? 0}/${loyalty?.stars_required ?? 0} estrellas`"></span>
+                                    <span class="text-base-content/60" x-text="`· premio: ${loyalty?.star_reward_title ?? ''}`"></span>
+                                </div>
+                                <template x-for="reward in (loyalty?.rewards || [])" :key="reward.id">
+                                    <div class="mt-1 flex items-center justify-between gap-2">
+                                        <span>
+                                            <i class="fa-solid fa-gift text-primary"></i>
+                                            <span class="font-medium" x-text="reward.title"></span>
+                                            <span class="text-base-content/60" x-text="reward.expires_at ? `· vence ${reward.expires_at}` : ''"></span>
+                                        </span>
+                                        <button type="button" class="btn btn-xs" :class="String(loyaltyRewardId) === String(reward.id) ? 'btn-ghost' : 'btn-primary'" @click="String(loyaltyRewardId) === String(reward.id) ? removeReward() : applyReward(reward)" x-text="String(loyaltyRewardId) === String(reward.id) ? 'Quitar' : 'Aplicar'"></button>
+                                    </div>
+                                </template>
+                                <p x-show="selectedReward && selectedReward.discount_type" class="mt-1 text-success">Descuento aplicado en esta factura.</p>
+                                <p x-show="selectedReward && !selectedReward.product_id && !selectedReward.discount_type" class="mt-1 text-base-content/60">Aplica el beneficio manualmente; el premio quedará canjeado con esta venta.</p>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -225,10 +244,17 @@
                                     <input type="number" step="0.01" min="0" x-model.number="item.unit_price" class="input input-bordered input-sm sm:input-xs w-full">
                                 </div>
                                 <div>
-                                    <label class="text-base-content/60">Desc %</label>
-                                    <input type="number" step="0.01" min="0" x-model.number="item.discount_percent" class="input input-bordered input-sm sm:input-xs w-full">
+                                    <label class="text-base-content/60" x-text="item.reward_free_units || item.is_gift ? 'Regalo' : 'Desc %'"></label>
+                                    <input x-show="!item.reward_free_units && !item.is_gift" type="number" step="0.01" min="0" x-model.number="item.discount_percent" class="input input-bordered input-sm sm:input-xs w-full">
+                                    <span x-show="item.reward_free_units" x-cloak class="badge badge-warning badge-sm mt-1" style="display: none;"><i class="fa-solid fa-gift mr-1"></i>1 de regalo (premio)</span>
+                                    <span x-show="item.is_gift && !item.reward_free_units" x-cloak class="badge badge-warning badge-sm mt-1" style="display: none;"><i class="fa-solid fa-gift mr-1"></i>Regalo · $0</span>
                                 </div>
                             </div>
+                            <label x-show="!item.reward_free_units" class="mt-2 inline-flex cursor-pointer items-center gap-2 text-xs">
+                                <input type="checkbox" class="checkbox checkbox-xs checkbox-warning" x-model="item.is_gift" data-pos-gift>
+                                <i class="fa-solid fa-gift text-warning" aria-hidden="true"></i>
+                                <span>Marcar como regalo (queda en $0)</span>
+                            </label>
                             <div class="mt-2 text-[11px] text-base-content/60">
                                 <span x-show="item.tracks_inventory !== false && !item.uses_component_groups">Disponible: <span x-text="toAmount(item.available_stock).toFixed(3)"></span></span>
                                 <span x-show="item.tracks_inventory === false">Sin control de inventario</span>
@@ -276,6 +302,10 @@
                             <span>Descuento lineas</span>
                             <span>-$<span x-text="lineDiscountTotal.toFixed(2)"></span></span>
                         </div>
+                        <div x-show="rewardDiscount > 0" x-cloak class="flex justify-between text-success" style="display: none;">
+                            <span><i class="fa-solid fa-gift mr-1"></i><span x-text="selectedReward?.title || 'Descuento de bienvenida'"></span></span>
+                            <span>-$<span x-text="rewardDiscount.toFixed(2)"></span></span>
+                        </div>
                         <div class="flex justify-between">
                             <span>Impuestos</span>
                             <span>$<span x-text="taxTotal.toFixed(2)"></span></span>
@@ -296,6 +326,7 @@
                 @csrf
                 <input type="hidden" name="branch_id" :value="branchId">
                 <input type="hidden" name="customer_id" :value="customerId">
+                <input type="hidden" name="loyalty_reward_id" :value="loyaltyRewardId">
                 <input type="hidden" name="global_discount" :value="globalDiscount">
                 <input type="hidden" name="items" :value="itemsPayload">
                 <input type="hidden" name="payments" :value="paymentsPayload">
@@ -528,6 +559,9 @@
                 showCashModal: false,
                 openBranchId: oldPosState.branch_id || '{{ $branchId }}',
                 defaultCustomerId: @js($defaultCustomerId),
+                loyalty: null,
+                loyaltyRewardId: '',
+                loyaltyRequest: 0,
                 customerId: oldPosState.customer_id || @js($defaultCustomerId) || '',
                 customerSearch: '',
                 customers: @js($customers->map(fn ($customer) => ['id' => $customer->id, 'name' => $customer->name, 'document' => $customer->document])->values()->all()),
@@ -581,27 +615,40 @@
                 get cartItemsCount() {
                     return this.cart.length;
                 },
+                lineDiscountFor(item) {
+                    const unitPrice = this.toAmount(item.unit_price);
+                    const lineSubtotal = unitPrice * this.toAmount(item.quantity);
+                    if (item.is_gift && !item.reward_free_units) {
+                        return lineSubtotal;
+                    }
+                    const lineDiscount = item.reward_free_units
+                        ? unitPrice
+                        : lineSubtotal * (this.toAmount(item.discount_percent) / 100);
+                    return Math.max(0, Math.min(lineDiscount, lineSubtotal));
+                },
                 get lineDiscountTotal() {
-                    return this.cart.reduce((sum, item) => {
-                        const unitPrice = this.toAmount(item.unit_price);
-                        const quantity = this.toAmount(item.quantity);
-                        const lineSubtotal = unitPrice * quantity;
-                        const discountPercent = this.toAmount(item.discount_percent);
-                        const lineDiscount = lineSubtotal * (discountPercent / 100);
-                        return sum + Math.max(0, Math.min(lineDiscount, lineSubtotal));
-                    }, 0);
+                    return this.cart.reduce((sum, item) => sum + this.lineDiscountFor(item), 0);
                 },
                 get taxTotal() {
                     return this.cart.reduce((sum, item) => {
                         const unitPrice = this.toAmount(item.unit_price);
                         const quantity = this.toAmount(item.quantity);
                         const lineSubtotal = unitPrice * quantity;
-                        const discountPercent = this.toAmount(item.discount_percent);
-                        const lineDiscount = Math.max(0, Math.min(lineSubtotal * (discountPercent / 100), lineSubtotal));
-                        const taxableBase = lineSubtotal - lineDiscount;
+                        const taxableBase = lineSubtotal - this.lineDiscountFor(item);
                         const taxRate = this.toAmount(item.tax_rate);
                         return sum + (taxableBase * (taxRate / 100));
                     }, 0);
+                },
+                get rewardDiscount() {
+                    const reward = this.selectedReward;
+                    if (!reward || !reward.discount_type || this.toAmount(reward.discount_value) <= 0) {
+                        return 0;
+                    }
+                    const base = Math.max(0, this.subtotal - this.lineDiscountTotal - Math.min(this.toAmount(this.globalDiscount), this.subtotal));
+                    const amount = reward.discount_type === 'percent'
+                        ? base * Math.min(100, this.toAmount(reward.discount_value)) / 100
+                        : this.toAmount(reward.discount_value);
+                    return Math.round(Math.min(amount, base) * 100) / 100;
                 },
                 get total() {
                     return Math.max(
@@ -609,6 +656,7 @@
                         this.subtotal
                         - this.lineDiscountTotal
                         - this.toAmount(this.globalDiscount)
+                        - this.rewardDiscount
                         + this.taxTotal
                     );
                 },
@@ -664,8 +712,9 @@
                         product_id: item.product_id,
                         quantity: this.toAmount(item.quantity),
                         unit_price: this.toAmount(item.unit_price),
-                        discount_type: this.toAmount(item.discount_percent) > 0 ? 'percent' : null,
-                        discount_value: this.toAmount(item.discount_percent) > 0 ? this.toAmount(item.discount_percent) : 0,
+                        discount_type: !item.reward_free_units && !item.is_gift && this.toAmount(item.discount_percent) > 0 ? 'percent' : null,
+                        discount_value: !item.reward_free_units && !item.is_gift && this.toAmount(item.discount_percent) > 0 ? this.toAmount(item.discount_percent) : 0,
+                        is_gift: Boolean(item.is_gift) && !item.reward_free_units,
                         modifier_selections: item.modifier_selections || [],
                     })));
                 },
@@ -719,6 +768,68 @@
                         }
                     });
                     this.filterCustomers();
+                    this.$watch('customerId', () => {
+                        this.removeReward();
+                        this.loadLoyalty();
+                    });
+                    this.loadLoyalty();
+                },
+                get selectedReward() {
+                    return (this.loyalty?.rewards || []).find(reward => String(reward.id) === String(this.loyaltyRewardId)) || null;
+                },
+                async loadLoyalty() {
+                    const requestId = ++this.loyaltyRequest;
+                    if (!this.customerId) {
+                        this.loyalty = null;
+                        return;
+                    }
+                    try {
+                        const response = await fetch(`{{ url('pos/customers') }}/${this.customerId}/loyalty`, { headers: { Accept: 'application/json' } });
+                        if (requestId === this.loyaltyRequest) {
+                            this.loyalty = response.ok ? await response.json() : null;
+                            // El descuento de bienvenida del amigo referido se aplica solo.
+                            const welcome = (this.loyalty?.rewards || []).find(reward => reward.auto_apply);
+                            if (welcome && !this.loyaltyRewardId) {
+                                this.loyaltyRewardId = welcome.id;
+                            }
+                        }
+                    } catch (_error) {
+                        if (requestId === this.loyaltyRequest) {
+                            this.loyalty = null;
+                        }
+                    }
+                },
+                async applyReward(reward) {
+                    this.removeReward();
+                    if (reward.product_id) {
+                        let item = this.cart.find(entry => String(entry.product_id) === String(reward.product_id));
+                        if (!item) {
+                            let product = this.products.find(entry => String(entry.id) === String(reward.product_id));
+                            if (!product) {
+                                const params = new URLSearchParams({ q: reward.product_name || '', branch_id: this.branchId || '' });
+                                const response = await fetch(`{{ route('pos.products') }}?${params.toString()}`);
+                                const results = response.ok ? await response.json() : [];
+                                product = (Array.isArray(results) ? results : []).find(entry => String(entry.id) === String(reward.product_id));
+                            }
+                            if (!product) {
+                                window.showSystemAlert(`No se encontró ${reward.product_name || 'el producto del premio'} para esta sucursal.`, { type: 'warning' });
+                                return;
+                            }
+                            this.addToCart(product);
+                            item = this.cart.find(entry => String(entry.product_id) === String(reward.product_id));
+                        }
+                        if (!item) {
+                            return;
+                        }
+                        item.discount_percent = 0;
+                        item.is_gift = false;
+                        item.reward_free_units = 1;
+                    }
+                    this.loyaltyRewardId = reward.id;
+                },
+                removeReward() {
+                    this.loyaltyRewardId = '';
+                    this.cart.forEach(item => { item.reward_free_units = 0; });
                 },
                 focusSearch() {
                     this.$refs.searchInput.focus();
@@ -1068,6 +1179,7 @@
                         unit_price: parseFloat(product.sale_price) + this.modifierPriceDelta(product.modifier_groups || [], defaultSelections),
                         tax_rate: this.toAmount(product.tax_rate),
                         discount_percent: 0,
+                        is_gift: false,
                         available_stock: this.toAmount(product.available_stock),
                         uses_component_groups: Boolean(product.uses_component_groups),
                         modifier_groups: product.modifier_groups || [],
@@ -1143,6 +1255,9 @@
                     item.quantity = quantity;
                 },
                 removeItem(index) {
+                    if (this.cart[index]?.reward_free_units) {
+                        this.loyaltyRewardId = '';
+                    }
                     this.cart.splice(index, 1);
                 },
                 resetCheckoutState() {
@@ -1155,7 +1270,9 @@
                     this.paymentCard = 0;
                     this.paymentTransfer = 0;
                     this.paymentCredit = 0;
+                    this.loyaltyRewardId = '';
                     this.filterCustomers();
+                    this.loadLoyalty();
                 },
                 submitSale() {
                     if (this.isSubmitting) {
@@ -1177,7 +1294,7 @@
                         window.showSystemAlert('Hay productos con cantidad superior al stock disponible.', { type: 'warning' });
                         return;
                     }
-                    if (JSON.parse(this.paymentsPayload).length === 0) {
+                    if (JSON.parse(this.paymentsPayload).length === 0 && this.total > 0.0001) {
                         window.showSystemAlert('Debes registrar al menos un pago.', { type: 'warning' });
                         return;
                     }

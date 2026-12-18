@@ -97,6 +97,18 @@ Route::middleware(['auth', 'admin.user', 'active.subscription'])->group(function
     Route::post('cash-register/close', [CashRegisterController::class, 'close'])->name('cash-register.close')->middleware('permission:close_cash_register');
     Route::post('cash-register/movement', [CashRegisterController::class, 'movement'])->name('cash-register.movement')->middleware('permission:record_cash_movement');
 
+    Route::prefix('loyalty')->name('loyalty.')->middleware('permission:manage_loyalty')->group(function () {
+        Route::get('/', [\App\Http\Controllers\LoyaltyController::class, 'index'])->name('index');
+        Route::get('settings', [\App\Http\Controllers\LoyaltyController::class, 'editSettings'])->name('settings.edit');
+        Route::put('settings', [\App\Http\Controllers\LoyaltyController::class, 'updateSettings'])->name('settings.update');
+        Route::get('customers/{customer}', [\App\Http\Controllers\LoyaltyController::class, 'customer'])->name('customers.show');
+        Route::post('rewards/{reward}/redeem', [\App\Http\Controllers\LoyaltyController::class, 'redeem'])->name('rewards.redeem');
+        Route::post('rewards/{reward}/cancel', [\App\Http\Controllers\LoyaltyController::class, 'cancelReward'])->name('rewards.cancel');
+        Route::post('referrals', [\App\Http\Controllers\LoyaltyController::class, 'storeReferral'])->name('referrals.store');
+        Route::post('referrals/{referral}/cancel', [\App\Http\Controllers\LoyaltyController::class, 'cancelReferral'])->name('referrals.cancel');
+    });
+    Route::get('pos/customers/{customer}/loyalty', [\App\Http\Controllers\LoyaltyController::class, 'posSummary'])->name('pos.customers.loyalty')->middleware(['permission:create_sale', 'pos.company']);
+
     Route::get('reports', [ReportController::class, 'index'])->name('reports.index')->middleware('permission:view_reports');
     Route::prefix('ecommerce')->name('ecommerce-admin.')->middleware(['permission:manage_ecommerce_orders', 'ecommerce.access'])->group(function () {
         Route::get('orders', [EcommerceOrderManagementController::class, 'index'])->name('orders.index');

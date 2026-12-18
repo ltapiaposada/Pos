@@ -329,6 +329,7 @@ class PosController extends Controller
             $sale = $saleService->createSale([
                 'branch_id' => $request->integer('branch_id'),
                 'customer_id' => $request->input('customer_id'),
+                'loyalty_reward_id' => $request->input('loyalty_reward_id'),
                 'items' => $request->input('items'),
                 'global_discount' => $request->input('global_discount', 0),
                 'payments' => $request->input('payments'),
