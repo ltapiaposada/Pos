@@ -22,7 +22,7 @@ return new class extends Migration
             $table->unsignedInteger('star_reward_validity_days')->nullable();
             $table->json('qualifying_product_ids')->nullable();
             $table->boolean('referrals_enabled')->default(false);
-            $table->string('referrer_reward_title')->default('Corte gratis');
+            $table->string('referrer_reward_title')->default('Premio por recomendar');
             $table->foreignId('referrer_reward_product_id')->nullable()->constrained('products', indexName: 'loyalty_settings_referrer_product_fk')->nullOnDelete();
             $table->string('referred_reward_title')->nullable();
             $table->foreignId('referred_reward_product_id')->nullable()->constrained('products', indexName: 'loyalty_settings_referred_product_fk')->nullOnDelete();

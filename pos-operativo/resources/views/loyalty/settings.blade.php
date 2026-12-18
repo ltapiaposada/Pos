@@ -1,6 +1,6 @@
 @extends('layouts.admin')
 
-@section('title', 'Configurar fidelización')
+@section('title', 'Configurar referidos')
 
 @section('content')
     @php
@@ -20,8 +20,8 @@
     <div class="page-header">
         <div class="page-header-row">
             <div>
-                <h1 class="page-title">Configurar fidelización</h1>
-                <p class="page-subtitle">Define cuántas estrellas se necesitan, qué premios se entregan y cuánto tiempo duran.</p>
+                <h1 class="page-title">Configurar referidos</h1>
+                <p class="page-subtitle">Define qué gana quien recomienda, el descuento de bienvenida del amigo y cuánto tiempo duran.</p>
             </div>
             <div class="page-actions"><a class="btn btn-outline btn-sm" href="{{ route('loyalty.index') }}"><i class="fa-solid fa-arrow-left"></i> Volver</a></div>
         </div>
@@ -119,13 +119,13 @@
                 </div>
                 <div>
                     <label class="field-label">Premio para quien recomienda</label>
-                    <input name="referrer_reward_title" value="{{ old('referrer_reward_title', $settings->referrer_reward_title) }}" maxlength="120" placeholder="Ej: Corte gratis" class="input input-bordered w-full" required>
+                    <input name="referrer_reward_title" value="{{ old('referrer_reward_title', $settings->referrer_reward_title) }}" maxlength="120" placeholder="Ej: Bono de $20.000, producto gratis" class="input input-bordered w-full" required>
                     {!! $error('referrer_reward_title') !!}
                 </div>
                 <div class="sm:col-span-2">
-                    <label class="field-label">Servicio que se regala</label>
+                    <label class="field-label">Producto que se regala</label>
                     {!! $productSelect('referrer_reward_product_id', $settings->referrer_reward_product_id) !!}
-                    <p class="mt-1 text-xs text-base-content/60">Al aplicar el premio en el POS, este servicio sale como regalo a $0.</p>
+                    <p class="mt-1 text-xs text-base-content/60">Al aplicar el premio en el POS, este producto sale como regalo a $0.</p>
                 </div>
                 <div>
                     <label class="field-label">Descuento de bienvenida para el amigo</label>

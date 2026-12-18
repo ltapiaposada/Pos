@@ -24,7 +24,7 @@
 <section class="loyalty-banner" aria-label="Programa de beneficios"><div class="loyalty-banner__inner">
     <div class="loyalty-banner__items">
         @if(!empty($loyaltyProgram['stars']))<div class="loyalty-banner__item"><span class="loyalty-banner__icon" aria-hidden="true">★</span><div><strong>Cada {{ $loyaltyProgram['stars']['required'] }} servicios, {{ \Illuminate\Support\Str::lower($loyaltyProgram['stars']['reward_title']) }}</strong><span>Ganas 1 estrella por cada servicio pagado.</span></div></div>@endif
-        @if(!empty($loyaltyProgram['referrals']))<div class="loyalty-banner__item"><span class="loyalty-banner__icon" aria-hidden="true">♥</span><div>@php($friendsNeeded = max(1, (int) ($loyaltyProgram['referrals']['referrals_required'] ?? 1)))<strong>Invita {{ $friendsNeeded === 1 ? 'a 1 amigo' : $friendsNeeded.' amigos' }} y gana {{ \Illuminate\Support\Str::lower($loyaltyProgram['referrals']['referrer_reward_title']) }}</strong><span>Comparte tu enlace desde Mis estrellas.</span></div></div>@endif
+        @if(!empty($loyaltyProgram['referrals']))<div class="loyalty-banner__item"><span class="loyalty-banner__icon" aria-hidden="true">♥</span><div>@php($friendsNeeded = max(1, (int) ($loyaltyProgram['referrals']['referrals_required'] ?? 1)))<strong>Invita {{ $friendsNeeded === 1 ? 'a 1 amigo' : $friendsNeeded.' amigos' }} y gana {{ \Illuminate\Support\Str::lower($loyaltyProgram['referrals']['referrer_reward_title']) }}</strong><span>Comparte tu enlace desde Mis premios.</span></div></div>@endif
     </div>
     <a class="loyalty-banner__link" href="{{ route('shop.loyalty') }}">{{ !empty($loyaltyProgram['stars']) ? 'Ver mis estrellas' : 'Ver mis premios' }} →</a>
 </div></section>

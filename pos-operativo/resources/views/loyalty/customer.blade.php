@@ -1,6 +1,6 @@
 @extends('layouts.admin')
 
-@section('title', 'Fidelización · '.$customer->name)
+@section('title', 'Referidos · '.$customer->name)
 
 @section('content')
     @php

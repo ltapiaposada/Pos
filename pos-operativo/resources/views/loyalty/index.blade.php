@@ -192,7 +192,7 @@
                 <ol class="mt-3 grid gap-3 sm:grid-cols-3">
                     <li class="flex gap-3 rounded-xl border border-base-200 p-3">
                         <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary text-sm font-bold text-white">1</span>
-                        <span class="text-sm">El cliente copia su <strong>enlace de invitación</strong> en la tienda (Mis estrellas) y se lo envía a sus amigos.</span>
+                        <span class="text-sm">El cliente copia su <strong>enlace de invitación</strong> en la tienda (Mis premios) y se lo envía a sus amigos.</span>
                     </li>
                     <li class="flex gap-3 rounded-xl border border-base-200 p-3">
                         <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary text-sm font-bold text-white">2</span>

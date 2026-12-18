@@ -145,7 +145,7 @@ class LoyaltyController extends Controller
 
         $this->loyalty->settings($this->companyId())->update($data);
 
-        return redirect()->route('loyalty.settings.edit')->with('status', 'Configuración de fidelización guardada.');
+        return redirect()->route('loyalty.settings.edit')->with('status', 'Configuración de referidos guardada.');
     }
 
     public function redeem(Request $request, LoyaltyReward $reward): RedirectResponse
